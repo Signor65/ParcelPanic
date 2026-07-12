@@ -74,8 +74,11 @@ importers:
   apps/server:
     dependencies:
       '@colyseus/schema':
-        specifier: ^3.0.36
-        version: 3.0.76
+        specifier: ^4.0.7
+        version: 4.0.27(typescript@5.9.3)
+      '@parcel-panic/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@parcel-panic/levels':
         specifier: workspace:*
         version: link:../../packages/levels
@@ -87,7 +90,7 @@ importers:
         version: link:../../packages/simulation
       colyseus:
         specifier: ^0.17.10
-        version: 0.17.10(@colyseus/auth@0.17.9(@colyseus/core@0.17.44)(express@4.22.2))(@colyseus/better-call@1.3.3)(@colyseus/core@0.17.44)(@colyseus/redis-driver@0.17.7(@colyseus/better-call@1.3.3)(@colyseus/schema@3.0.76)(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@4.22.2))(@colyseus/redis-presence@0.17.7(@colyseus/better-call@1.3.3)(@colyseus/schema@3.0.76)(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@4.22.2))(@colyseus/schema@3.0.76)(@colyseus/uwebsockets-transport@0.17.20(@colyseus/core@0.17.44))(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@4.22.2)(vite@6.4.3(@types/node@22.20.1)(tsx@4.23.0))
+        version: 0.17.10(@colyseus/auth@0.17.9(@colyseus/core@0.17.44)(express@4.22.2))(@colyseus/better-call@1.3.3)(@colyseus/core@0.17.44)(@colyseus/redis-driver@0.17.7(@colyseus/better-call@1.3.3)(@colyseus/schema@4.0.27(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.44)(express@4.22.2))(@pm2/io@6.1.0)(express@4.22.2))(@colyseus/redis-presence@0.17.7(@colyseus/better-call@1.3.3)(@colyseus/schema@4.0.27(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.44)(express@4.22.2))(@pm2/io@6.1.0)(express@4.22.2))(@colyseus/schema@4.0.27(typescript@5.9.3))(@colyseus/uwebsockets-transport@0.17.20(@colyseus/core@0.17.44))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.44)(express@4.22.2))(@pm2/io@6.1.0)(express@4.22.2)(vite@6.4.3(@types/node@22.20.1)(tsx@4.23.0))
       express:
         specifier: ^4.21.2
         version: 4.22.2
@@ -211,9 +214,11 @@ packages:
   '@colyseus/redis-presence@0.17.7':
     resolution: {integrity: sha512-N3QHKod90NidKzMbkIV2hNEnQl2GyiBzb2pQ+zGJZc87oKH6hdNmUThOqrUIN5bqqZky4HPzEsQbX/qjBDDT4A==}
 
-  '@colyseus/schema@3.0.76':
-    resolution: {integrity: sha512-i+ceBZyhB7lTn5+BoG/xxYfzW4dKKyLOywsGKVgXHe9fD905AS/Lk180jd1bICEJhebGeiRXEQ2YUPl/xwFg2g==}
+  '@colyseus/schema@4.0.27':
+    resolution: {integrity: sha512-efHmlcdA2jdNpzqHps6+IbNrRwfliMqqUuh8nzZtRY7idRrXWb6sS6y8exHXTWF6c9esZr1Be76J/11o4R31cQ==}
     hasBin: true
+    peerDependencies:
+      typescript: ^5.0.0 || ^6.0.0
 
   '@colyseus/shared-types@0.17.6':
     resolution: {integrity: sha512-GeBB9uNrjG+BWa4/LAVyAHj65ll0WKLNjWDieKiphhmbfGXgQOcmvWVxKQc8KKu+n7f5Hmrwr6IEk9Dm2Y0Qgw==}
@@ -2347,7 +2352,7 @@ snapshots:
 
   '@colyseus/auth@0.17.9(@colyseus/core@0.17.44)(express@4.22.2)':
     dependencies:
-      '@colyseus/core': 0.17.44(@colyseus/better-call@1.3.3)(@colyseus/schema@3.0.76)(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@4.22.2)
+      '@colyseus/core': 0.17.44(@colyseus/better-call@1.3.3)(@colyseus/schema@4.0.27(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.44)(express@4.22.2))(@pm2/io@6.1.0)(express@4.22.2)
       '@types/jsonwebtoken': 9.0.10
       connect-redis: 7.1.1(express-session@1.19.0)
       express: 4.22.2
@@ -2367,12 +2372,12 @@ snapshots:
 
   '@colyseus/clock@2.0.3': {}
 
-  '@colyseus/core@0.17.44(@colyseus/better-call@1.3.3)(@colyseus/schema@3.0.76)(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@4.22.2)':
+  '@colyseus/core@0.17.44(@colyseus/better-call@1.3.3)(@colyseus/schema@4.0.27(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.44)(express@4.22.2))(@pm2/io@6.1.0)(express@4.22.2)':
     dependencies:
       '@colyseus/better-call': 1.3.3
       '@colyseus/greeting-banner': 3.0.8
       '@colyseus/msgpackr': 1.11.3
-      '@colyseus/schema': 3.0.76
+      '@colyseus/schema': 4.0.27(typescript@5.9.3)
       '@colyseus/shared-types': 0.17.6
       '@colyseus/timer': 2.0.3
       '@standard-schema/spec': 1.1.0
@@ -2387,9 +2392,9 @@ snapshots:
 
   '@colyseus/greeting-banner@3.0.8': {}
 
-  '@colyseus/monitor@0.17.8(@colyseus/better-call@1.3.3)(@colyseus/schema@3.0.76)(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)':
+  '@colyseus/monitor@0.17.8(@colyseus/better-call@1.3.3)(@colyseus/schema@4.0.27(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.44)(express@4.22.2))(@pm2/io@6.1.0)':
     dependencies:
-      '@colyseus/core': 0.17.44(@colyseus/better-call@1.3.3)(@colyseus/schema@3.0.76)(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@4.22.2)
+      '@colyseus/core': 0.17.44(@colyseus/better-call@1.3.3)(@colyseus/schema@4.0.27(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.44)(express@4.22.2))(@pm2/io@6.1.0)(express@4.22.2)
       express: 4.22.2
       node-os-utils: 2.0.3
     transitivePeerDependencies:
@@ -2408,12 +2413,12 @@ snapshots:
     dependencies:
       '@colyseus/auth': 0.17.9(@colyseus/core@0.17.44)(express@4.22.2)
       '@colyseus/better-call': 1.3.3
-      '@colyseus/core': 0.17.44(@colyseus/better-call@1.3.3)(@colyseus/schema@3.0.76)(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@4.22.2)
+      '@colyseus/core': 0.17.44(@colyseus/better-call@1.3.3)(@colyseus/schema@4.0.27(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.44)(express@4.22.2))(@pm2/io@6.1.0)(express@4.22.2)
       express: 4.22.2
 
-  '@colyseus/redis-driver@0.17.7(@colyseus/better-call@1.3.3)(@colyseus/schema@3.0.76)(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@4.22.2)':
+  '@colyseus/redis-driver@0.17.7(@colyseus/better-call@1.3.3)(@colyseus/schema@4.0.27(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.44)(express@4.22.2))(@pm2/io@6.1.0)(express@4.22.2)':
     dependencies:
-      '@colyseus/core': 0.17.44(@colyseus/better-call@1.3.3)(@colyseus/schema@3.0.76)(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@4.22.2)
+      '@colyseus/core': 0.17.44(@colyseus/better-call@1.3.3)(@colyseus/schema@4.0.27(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.44)(express@4.22.2))(@pm2/io@6.1.0)(express@4.22.2)
       ioredis: 5.11.1
     transitivePeerDependencies:
       - '@colyseus/better-call'
@@ -2424,9 +2429,9 @@ snapshots:
       - supports-color
       - zod
 
-  '@colyseus/redis-presence@0.17.7(@colyseus/better-call@1.3.3)(@colyseus/schema@3.0.76)(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@4.22.2)':
+  '@colyseus/redis-presence@0.17.7(@colyseus/better-call@1.3.3)(@colyseus/schema@4.0.27(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.44)(express@4.22.2))(@pm2/io@6.1.0)(express@4.22.2)':
     dependencies:
-      '@colyseus/core': 0.17.44(@colyseus/better-call@1.3.3)(@colyseus/schema@3.0.76)(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@4.22.2)
+      '@colyseus/core': 0.17.44(@colyseus/better-call@1.3.3)(@colyseus/schema@4.0.27(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.44)(express@4.22.2))(@pm2/io@6.1.0)(express@4.22.2)
       ioredis: 5.11.1
     transitivePeerDependencies:
       - '@colyseus/better-call'
@@ -2437,7 +2442,9 @@ snapshots:
       - supports-color
       - zod
 
-  '@colyseus/schema@3.0.76': {}
+  '@colyseus/schema@4.0.27(typescript@5.9.3)':
+    dependencies:
+      typescript: 5.9.3
 
   '@colyseus/shared-types@0.17.6':
     dependencies:
@@ -2447,9 +2454,9 @@ snapshots:
     dependencies:
       '@colyseus/clock': 2.0.3
 
-  '@colyseus/tools@0.17.19(@colyseus/core@0.17.44)(@colyseus/ws-transport@0.17.13)':
+  '@colyseus/tools@0.17.19(@colyseus/core@0.17.44)(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.44)(express@4.22.2))':
     dependencies:
-      '@colyseus/core': 0.17.44(@colyseus/better-call@1.3.3)(@colyseus/schema@3.0.76)(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@4.22.2)
+      '@colyseus/core': 0.17.44(@colyseus/better-call@1.3.3)(@colyseus/schema@4.0.27(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.44)(express@4.22.2))(@pm2/io@6.1.0)(express@4.22.2)
       '@colyseus/ws-transport': 0.17.13(@colyseus/core@0.17.44)(express@4.22.2)
       '@pm2/io': 6.1.0
       dotenv: 17.4.2
@@ -2458,12 +2465,12 @@ snapshots:
 
   '@colyseus/uwebsockets-transport@0.17.20(@colyseus/core@0.17.44)':
     dependencies:
-      '@colyseus/core': 0.17.44(@colyseus/better-call@1.3.3)(@colyseus/schema@3.0.76)(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@4.22.2)
+      '@colyseus/core': 0.17.44(@colyseus/better-call@1.3.3)(@colyseus/schema@4.0.27(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.44)(express@4.22.2))(@pm2/io@6.1.0)(express@4.22.2)
       uWebSockets.js: https://codeload.github.com/uNetworking/uWebSockets.js/tar.gz/fcfc622a4286909593b7f390056d89e0ca3b56b9
 
   '@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.44)(express@4.22.2)':
     dependencies:
-      '@colyseus/core': 0.17.44(@colyseus/better-call@1.3.3)(@colyseus/schema@3.0.76)(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@4.22.2)
+      '@colyseus/core': 0.17.44(@colyseus/better-call@1.3.3)(@colyseus/schema@4.0.27(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.44)(express@4.22.2))(@pm2/io@6.1.0)(express@4.22.2)
       '@types/ws': 8.18.1
       ws: 8.21.0
     optionalDependencies:
@@ -3233,16 +3240,16 @@ snapshots:
 
   color-name@1.1.4: {}
 
-  colyseus@0.17.10(@colyseus/auth@0.17.9(@colyseus/core@0.17.44)(express@4.22.2))(@colyseus/better-call@1.3.3)(@colyseus/core@0.17.44)(@colyseus/redis-driver@0.17.7(@colyseus/better-call@1.3.3)(@colyseus/schema@3.0.76)(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@4.22.2))(@colyseus/redis-presence@0.17.7(@colyseus/better-call@1.3.3)(@colyseus/schema@3.0.76)(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@4.22.2))(@colyseus/schema@3.0.76)(@colyseus/uwebsockets-transport@0.17.20(@colyseus/core@0.17.44))(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@4.22.2)(vite@6.4.3(@types/node@22.20.1)(tsx@4.23.0)):
+  colyseus@0.17.10(@colyseus/auth@0.17.9(@colyseus/core@0.17.44)(express@4.22.2))(@colyseus/better-call@1.3.3)(@colyseus/core@0.17.44)(@colyseus/redis-driver@0.17.7(@colyseus/better-call@1.3.3)(@colyseus/schema@4.0.27(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.44)(express@4.22.2))(@pm2/io@6.1.0)(express@4.22.2))(@colyseus/redis-presence@0.17.7(@colyseus/better-call@1.3.3)(@colyseus/schema@4.0.27(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.44)(express@4.22.2))(@pm2/io@6.1.0)(express@4.22.2))(@colyseus/schema@4.0.27(typescript@5.9.3))(@colyseus/uwebsockets-transport@0.17.20(@colyseus/core@0.17.44))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.44)(express@4.22.2))(@pm2/io@6.1.0)(express@4.22.2)(vite@6.4.3(@types/node@22.20.1)(tsx@4.23.0)):
     dependencies:
       '@colyseus/auth': 0.17.9(@colyseus/core@0.17.44)(express@4.22.2)
-      '@colyseus/core': 0.17.44(@colyseus/better-call@1.3.3)(@colyseus/schema@3.0.76)(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@4.22.2)
-      '@colyseus/monitor': 0.17.8(@colyseus/better-call@1.3.3)(@colyseus/schema@3.0.76)(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)
+      '@colyseus/core': 0.17.44(@colyseus/better-call@1.3.3)(@colyseus/schema@4.0.27(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.44)(express@4.22.2))(@pm2/io@6.1.0)(express@4.22.2)
+      '@colyseus/monitor': 0.17.8(@colyseus/better-call@1.3.3)(@colyseus/schema@4.0.27(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.44)(express@4.22.2))(@pm2/io@6.1.0)
       '@colyseus/playground': 0.17.12(@colyseus/auth@0.17.9(@colyseus/core@0.17.44)(express@4.22.2))(@colyseus/core@0.17.44)(express@4.22.2)
-      '@colyseus/redis-driver': 0.17.7(@colyseus/better-call@1.3.3)(@colyseus/schema@3.0.76)(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@4.22.2)
-      '@colyseus/redis-presence': 0.17.7(@colyseus/better-call@1.3.3)(@colyseus/schema@3.0.76)(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@4.22.2)
-      '@colyseus/schema': 3.0.76
-      '@colyseus/tools': 0.17.19(@colyseus/core@0.17.44)(@colyseus/ws-transport@0.17.13)
+      '@colyseus/redis-driver': 0.17.7(@colyseus/better-call@1.3.3)(@colyseus/schema@4.0.27(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.44)(express@4.22.2))(@pm2/io@6.1.0)(express@4.22.2)
+      '@colyseus/redis-presence': 0.17.7(@colyseus/better-call@1.3.3)(@colyseus/schema@4.0.27(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.44)(express@4.22.2))(@pm2/io@6.1.0)(express@4.22.2)
+      '@colyseus/schema': 4.0.27(typescript@5.9.3)
+      '@colyseus/tools': 0.17.19(@colyseus/core@0.17.44)(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.44)(express@4.22.2))
       '@colyseus/uwebsockets-transport': 0.17.20(@colyseus/core@0.17.44)
       '@colyseus/ws-transport': 0.17.13(@colyseus/core@0.17.44)(express@4.22.2)
     optionalDependencies:
