@@ -38,6 +38,7 @@
     { "x": 120, "y": 480 },
     { "x": 840, "y": 480 }
   ],
+  "protectedZones": [{ "x": 20, "y": 430, "width": 90, "height": 50 }],
   "randomSeed": 1337,
   "crossing": {
     "id": "main-crossing",

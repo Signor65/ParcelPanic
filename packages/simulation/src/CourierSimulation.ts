@@ -29,6 +29,10 @@ export interface CourierBody {
   readonly jumpBufferMsRemaining: number;
   // World tick until which the courier is stunned (input ignored). 0 = not stunned.
   readonly stunnedUntilTick: number;
+  // World tick from which this courier may shove again (shover cooldown).
+  readonly shoveCooldownUntilTick: number;
+  // World tick until which this courier cannot be shoved again (anti-stun-lock).
+  readonly shoveImmuneUntilTick: number;
 }
 
 export function createCourierBody(x: number, y: number): CourierBody {
@@ -45,6 +49,8 @@ export function createCourierBody(x: number, y: number): CourierBody {
     msSinceGrounded: COYOTE_TIME_MS + 1,
     jumpBufferMsRemaining: 0,
     stunnedUntilTick: 0,
+    shoveCooldownUntilTick: 0,
+    shoveImmuneUntilTick: 0,
   };
 }
 

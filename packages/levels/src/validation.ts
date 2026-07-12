@@ -227,6 +227,14 @@ export function validateLevelDefinition(data: unknown): LevelDefinition {
       )
     : [];
 
+  const protectedZonesRaw = data.protectedZones === undefined ? [] : data.protectedZones;
+  if (!Array.isArray(protectedZonesRaw)) {
+    issues.push("protectedZones must be an array when present");
+  }
+  const protectedZones = Array.isArray(protectedZonesRaw)
+    ? protectedZonesRaw.map((rect, index) => validateRect(rect, `protectedZones[${index}]`, issues))
+    : [];
+
   const randomSeed = isFiniteNumber(data.randomSeed) ? data.randomSeed : 0;
 
   // Optional starting package type; the simulation validates the id against its registry.
@@ -256,6 +264,7 @@ export function validateLevelDefinition(data: unknown): LevelDefinition {
     deliveryZones.some((zone) => zone === null) ||
     trafficLanes.some((lane) => lane === null) ||
     safePavementMarkers.some((point) => point === null) ||
+    protectedZones.some((rect) => rect === null) ||
     crossing === null
   ) {
     throw new LevelValidationError(`Level definition is invalid: ${issues.join("; ")}`, issues);
@@ -269,6 +278,7 @@ export function validateLevelDefinition(data: unknown): LevelDefinition {
     depotPosition,
     trafficLanes: trafficLanes as LevelTrafficLane[],
     safePavementMarkers: safePavementMarkers as LevelPoint[],
+    protectedZones: protectedZones as LevelRect[],
     randomSeed,
     ...(crossing === undefined ? {} : { crossing }),
     ...(startingPackageDefinitionId === undefined ? {} : { startingPackageDefinitionId }),

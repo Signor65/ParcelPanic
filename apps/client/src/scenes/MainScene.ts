@@ -51,6 +51,7 @@ export class MainScene extends Phaser.Scene {
       depotPosition: level.depotPosition,
       trafficLanes: level.trafficLanes,
       safePavementMarkers: level.safePavementMarkers,
+      protectedZones: level.protectedZones,
       randomSeed: level.randomSeed,
       ...(level.crossing === undefined ? {} : { crossing: level.crossing }),
     };
