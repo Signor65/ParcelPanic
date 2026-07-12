@@ -45,4 +45,6 @@ export interface LevelDefinition {
   readonly crossing?: LevelCrossing;
   // Package definition id spawned at the depot. Omitted → the simulation default (standard box).
   readonly startingPackageDefinitionId?: string;
+  // Zones where a placed package is briefly protected from theft by the other team.
+  readonly protectedZones: readonly LevelRect[];
 }

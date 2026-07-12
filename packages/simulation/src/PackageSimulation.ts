@@ -32,6 +32,9 @@ export interface PackageBody {
   readonly carriedByTeamId: TeamId | null;
   readonly condition: number; // 0..100
   readonly respawnAtTick: number; // when destroyed, the tick at which it respawns
+  // While grounded in a protected zone, only this team may pick it up until the tick below.
+  readonly protectedForTeamId: TeamId | null;
+  readonly protectedUntilTick: number;
 }
 
 export function createPackageBody(
@@ -54,7 +57,24 @@ export function createPackageBody(
     carriedByTeamId: null,
     condition: PACKAGE_MAX_CONDITION,
     respawnAtTick: 0,
+    protectedForTeamId: null,
+    protectedUntilTick: 0,
   };
+}
+
+// Grants pickup protection to the placing team for a fixed duration. Applied when a package is
+// gently placed inside a protected zone; the opposing team cannot steal it until it expires.
+export function protectPackage(pkg: PackageBody, teamId: TeamId, untilTick: number): PackageBody {
+  return { ...pkg, protectedForTeamId: teamId, protectedUntilTick: untilTick };
+}
+
+// True when the package is protected against pickup by a team other than its protector.
+export function isProtectedFromTeam(pkg: PackageBody, teamId: TeamId, tick: number): boolean {
+  return (
+    tick < pkg.protectedUntilTick &&
+    pkg.protectedForTeamId !== null &&
+    pkg.protectedForTeamId !== teamId
+  );
 }
 
 // Condition damage from an impact. A gentle placement (impactSpeed at or below the threshold)
@@ -92,6 +112,8 @@ export function attachPackageToCarrier(
     velocityY: 0,
     lifecycleState: "carried",
     carriedByTeamId: teamId,
+    protectedForTeamId: null,
+    protectedUntilTick: 0,
   };
 }
 
@@ -104,6 +126,8 @@ export function placePackageOnGround(pkg: PackageBody, x: number, y: number): Pa
     velocityY: 0,
     lifecycleState: "grounded",
     carriedByTeamId: null,
+    protectedForTeamId: null,
+    protectedUntilTick: 0,
   };
 }
 
@@ -114,6 +138,8 @@ export function deliverPackage(pkg: PackageBody): PackageBody {
     velocityY: 0,
     lifecycleState: "delivered",
     carriedByTeamId: null,
+    protectedForTeamId: null,
+    protectedUntilTick: 0,
   };
 }
 
@@ -132,6 +158,8 @@ export function throwPackage(
     velocityY,
     lifecycleState: "thrown",
     carriedByTeamId: null,
+    protectedForTeamId: null,
+    protectedUntilTick: 0,
   };
 }
 

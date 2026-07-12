@@ -11,8 +11,10 @@ import {
   conditionGradeFraction,
   createPackageBody,
   damagePackage,
+  isProtectedFromTeam,
   isThrowCharge,
   placePackageOnGround,
+  protectPackage,
   stepThrownPackage,
   throwPackage,
 } from "./PackageSimulation.js";
@@ -22,8 +24,16 @@ import {
   CARRY_ANCHOR_OFFSET_Y_PX,
   COLLISION_IMPULSE_PX_PER_S,
   COLLISION_UPWARD_IMPULSE_PX_PER_S,
+  PACKAGE_PROTECTION_TICKS,
   PACKAGE_RESPAWN_DELAY_TICKS,
   PICKUP_RANGE_PX,
+  SHOVE_BASE_IMPULSE_PX_PER_S,
+  SHOVE_COOLDOWN_TICKS,
+  SHOVE_DROP_SPEED_THRESHOLD_PX_PER_S,
+  SHOVE_IMMUNITY_TICKS,
+  SHOVE_RANGE_PX,
+  SHOVE_SPEED_FACTOR,
+  SHOVE_UPWARD_IMPULSE_PX_PER_S,
   STUN_DURATION_TICKS,
 } from "./constants.js";
 import { createRng } from "./Rng.js";
@@ -68,6 +78,8 @@ export interface GameWorldConfig {
   readonly safePavementMarkers: readonly SafePavementMarker[];
   readonly randomSeed: number;
   readonly crossing?: CrossingDefinition;
+  // Placing a package inside one of these grants the placing team temporary theft protection.
+  readonly protectedZones?: readonly Rect[];
 }
 
 export interface DeliveryRecord {
@@ -180,12 +192,16 @@ function distanceToCourier(pkg: PackageBody, courier: CourierBody): number {
 function findPickupTarget(
   packages: readonly PackageBody[],
   courier: CourierBody,
+  teamId: TeamId,
+  tick: number,
 ): PackageBody | null {
   let best: PackageBody | null = null;
   let bestDistance = Number.POSITIVE_INFINITY;
 
   for (const pkg of packages) {
     if (pkg.lifecycleState !== "atDepot" && pkg.lifecycleState !== "grounded") continue;
+    // A package protected for the other team cannot be stolen until protection expires.
+    if (isProtectedFromTeam(pkg, teamId, tick)) continue;
     const distance = distanceToCourier(pkg, courier);
     if (distance > PICKUP_RANGE_PX) continue;
     if (
@@ -219,6 +235,8 @@ function resolveActionForTeam(
   deliveries: TeamRecord<number>,
   deliveryZones: readonly DeliveryZone[],
   depotPosition: { readonly x: number; readonly y: number },
+  protectedZones: readonly Rect[],
+  tick: number,
 ): {
   courier: CourierBody;
   packages: readonly PackageBody[];
@@ -230,7 +248,7 @@ function resolveActionForTeam(
   // Empty-handed: a press attempts a pickup. Releases do nothing.
   if (courier.carriedPackageId === null) {
     if (!input.actionPressedThisTick) return unchanged;
-    const target = findPickupTarget(packages, courier);
+    const target = findPickupTarget(packages, courier, teamId, tick);
     if (target === null) {
       return unchanged;
     }
@@ -290,9 +308,14 @@ function resolveActionForTeam(
 
   const groundX = courierCenterX(courier);
   const groundY = courier.y + courier.height;
-  const updatedPackages = packages.map((pkg) =>
-    pkg.id === carriedId ? placePackageOnGround(pkg, groundX, groundY) : pkg,
-  );
+  const inProtectedZone = protectedZones.some((zone) => rectsIntersect(courierRect(courier), zone));
+  const updatedPackages = packages.map((pkg) => {
+    if (pkg.id !== carriedId) return pkg;
+    const grounded = placePackageOnGround(pkg, groundX, groundY);
+    return inProtectedZone
+      ? protectPackage(grounded, teamId, tick + PACKAGE_PROTECTION_TICKS)
+      : grounded;
+  });
   return { courier: { ...courier, carriedPackageId: null }, packages: updatedPackages, deliveries };
 }
 
@@ -352,6 +375,7 @@ export function stepGameWorld(
   let packages = world.packages;
   let deliveries = world.deliveries;
   let deliveryLog = world.deliveryLog;
+  const protectedZones = config.protectedZones ?? [];
 
   // A stunned courier ignores all of its team's input until the stun expires.
   const effectiveInput = (teamId: TeamId): TeamInputState =>
@@ -380,6 +404,8 @@ export function stepGameWorld(
       deliveries,
       config.deliveryZones,
       config.depotPosition,
+      protectedZones,
+      world.tick,
     );
     couriers = updateTeam(couriers, teamId, result.courier);
     packages = result.packages;
@@ -414,6 +440,45 @@ export function stepGameWorld(
       if (!isCourierInButtonRange(courier, crossingDef)) continue;
       const pressed = pressCrossingButton(crossing, world.tick);
       if (pressed !== null) crossing = pressed;
+    }
+  }
+
+  // Shove. Lowest empty-handed action priority (after pickup and the crossing button): an
+  // empty-handed press with no package in range and no button in range shoves the opposing
+  // courier if within range. Computed from a pre-shove snapshot so a mutual same-tick shove is
+  // order-independent; blue is still processed before red for any tie-breaking.
+  const couriersBeforeShove = couriers;
+  for (const teamId of teamIds) {
+    const input = effectiveInput(teamId);
+    if (!input.actionPressedThisTick) continue;
+    const shover = getTeam(couriersBeforeShove, teamId);
+    if (shover.carriedPackageId !== null) continue;
+    if (crossingDef !== undefined && isCourierInButtonRange(shover, crossingDef)) continue;
+    const opponentTeam: TeamId = teamId === "blue" ? "red" : "blue";
+    const target = getTeam(couriersBeforeShove, opponentTeam);
+    const shove = resolveShove(shover, target, world.tick);
+    if (shove === null) continue;
+    couriers = updateTeam(couriers, teamId, {
+      ...getTeam(couriers, teamId),
+      shoveCooldownUntilTick: shove.shoverCooldownUntilTick,
+    });
+    couriers = updateTeam(couriers, opponentTeam, {
+      ...getTeam(couriers, opponentTeam),
+      velocityX: shove.targetVelocityX,
+      velocityY: shove.targetVelocityY,
+      grounded: false,
+      shoveImmuneUntilTick: shove.targetImmuneUntilTick,
+      carriedPackageId: shove.dropsPackage
+        ? null
+        : getTeam(couriers, opponentTeam).carriedPackageId,
+    });
+    if (shove.dropsPackage && target.carriedPackageId !== null) {
+      const droppedId = target.carriedPackageId;
+      packages = packages.map((pkg) =>
+        pkg.id === droppedId
+          ? placePackageOnGround(pkg, courierCenterX(target), target.y + target.height)
+          : pkg,
+      );
     }
   }
 
@@ -472,6 +537,36 @@ export function stepGameWorld(
     deliveryLog,
     traffic,
     crossing,
+  };
+}
+
+interface ShoveResult {
+  readonly shoverCooldownUntilTick: number;
+  readonly targetVelocityX: number;
+  readonly targetVelocityY: number;
+  readonly targetImmuneUntilTick: number;
+  readonly dropsPackage: boolean;
+}
+
+// Resolves an empty-handed shove of `target` by `shover`. Returns null when out of range, the
+// shover is on cooldown, or the target is still immune (anti-stun-lock). Strength scales with
+// the shover's movement speed; a fast enough shove knocks a carried parcel loose. No stun.
+function resolveShove(shover: CourierBody, target: CourierBody, tick: number): ShoveResult | null {
+  const dx = courierCenterX(target) - courierCenterX(shover);
+  const dy = target.y + target.height / 2 - (shover.y + shover.height / 2);
+  if (Math.hypot(dx, dy) > SHOVE_RANGE_PX) return null;
+  if (tick < shover.shoveCooldownUntilTick) return null;
+  if (tick < target.shoveImmuneUntilTick) return null;
+
+  const speed = Math.abs(shover.velocityX);
+  const direction = Math.sign(dx) || shover.facing;
+  const impulse = SHOVE_BASE_IMPULSE_PX_PER_S + SHOVE_SPEED_FACTOR * speed;
+  return {
+    shoverCooldownUntilTick: tick + SHOVE_COOLDOWN_TICKS,
+    targetVelocityX: direction * impulse,
+    targetVelocityY: -SHOVE_UPWARD_IMPULSE_PX_PER_S,
+    targetImmuneUntilTick: tick + SHOVE_IMMUNITY_TICKS,
+    dropsPackage: speed >= SHOVE_DROP_SPEED_THRESHOLD_PX_PER_S,
   };
 }
 

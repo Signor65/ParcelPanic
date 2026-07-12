@@ -7,6 +7,7 @@ const BLUE_ZONE_COLOR = 0x1f4e79;
 const RED_ZONE_COLOR = 0x7a1f1f;
 const ROAD_COLOR = 0x22252e;
 const SAFE_MARKER_COLOR = 0x51cf66;
+const PROTECTED_ZONE_COLOR = 0x9b8cff;
 const ROAD_STRIP_HEIGHT = 8;
 
 export function renderLevel(scene: Phaser.Scene, level: LevelDefinition): void {
@@ -28,6 +29,13 @@ export function renderLevel(scene: Phaser.Scene, level: LevelDefinition): void {
 
   for (const marker of level.safePavementMarkers) {
     scene.add.rectangle(marker.x, marker.y, 6, 6, SAFE_MARKER_COLOR).setOrigin(0.5, 1);
+  }
+
+  // Protected zones: a package placed here is briefly safe from theft by the other team.
+  for (const zone of level.protectedZones) {
+    scene.add
+      .rectangle(zone.x, zone.y, zone.width, zone.height, PROTECTED_ZONE_COLOR, 0.18)
+      .setOrigin(0, 0);
   }
 
   for (const zone of level.deliveryZones) {

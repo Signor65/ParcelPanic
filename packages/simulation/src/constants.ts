@@ -48,6 +48,21 @@ export const STUN_DURATION_TICKS = TICKS_PER_SECOND; // ~1 second
 export const COLLISION_IMPULSE_PX_PER_S = 280;
 export const COLLISION_UPWARD_IMPULSE_PX_PER_S = 360;
 
+// Shove: an empty-handed action near the opposing courier applies a facing-directional
+// impulse whose strength grows with the shover's movement speed. No stun; the target gets a
+// short immunity window (anti-stun-lock) and the shover a cooldown.
+export const SHOVE_RANGE_PX = 58;
+export const SHOVE_COOLDOWN_TICKS = 30; // ~0.5s before the shover can shove again
+export const SHOVE_IMMUNITY_TICKS = 30; // ~0.5s before the target can be shoved again
+export const SHOVE_BASE_IMPULSE_PX_PER_S = 210;
+export const SHOVE_SPEED_FACTOR = 0.6; // added impulse per px/s of shover speed
+export const SHOVE_UPWARD_IMPULSE_PX_PER_S = 140;
+export const SHOVE_DROP_SPEED_THRESHOLD_PX_PER_S = 150; // shover speed needed to knock a parcel loose
+
+// A package gently placed inside a protected zone cannot be stolen by the other team until
+// this many ticks have passed.
+export const PACKAGE_PROTECTION_TICKS = 5 * TICKS_PER_SECOND;
+
 // Package condition. Damage from an impact is (impactSpeed - threshold) scaled by a per-speed
 // factor and the package's fragility, so a gentle placement (~0 speed) does no damage.
 export const PACKAGE_MAX_CONDITION = 100;
