@@ -5,7 +5,10 @@ import {
   stepGameWorld,
   type DeliveryZone,
   type GameWorldConfig,
+  type GameWorldState,
 } from "../GameSimulation.js";
+import { createPackageBody, placePackageOnGround } from "../PackageSimulation.js";
+import type { PackageBody } from "../PackageSimulation.js";
 import type { Rect } from "../collision/aabb.js";
 
 const FLOOR: Rect = { x: 0, y: 480, width: 960, height: 60 };
@@ -121,5 +124,131 @@ describe("stepGameWorld package lifecycle", () => {
     expect(delivered.packages[0]?.lifecycleState).toBe("atDepot");
     expect(delivered.packages[0]?.x).toBe(cfg.depotPosition.x);
     expect(delivered.packages[0]?.y).toBe(cfg.depotPosition.y);
+  });
+});
+
+describe("stepGameWorld pickup targeting priority", () => {
+  // Blue courier grounded at x=100 -> centre x=120, top y=416 (480 floor - 64 height).
+  function worldWithGroundedPackages(packages: readonly PackageBody[]): GameWorldState {
+    const cfg = config();
+    const base = createInitialWorldState(cfg, {
+      blue: { x: 100, y: 480 - 64 },
+      red: { x: 820, y: 420 },
+    });
+    return { ...base, packages };
+  }
+
+  function blueAction(world: GameWorldState): GameWorldState {
+    return stepGameWorld(
+      world,
+      idleInputs({ blue: { actionPressedThisTick: true } }),
+      config(),
+      1 / 60,
+    );
+  }
+
+  it("picks up the nearest in-range package when several are candidates", () => {
+    // near: dx=20 from centre; far: dx=40. Both level with the courier (dy=0) and in range.
+    const near = placePackageOnGround(createPackageBody("package-near", 0, 0), 140, 416);
+    const far = placePackageOnGround(createPackageBody("package-far", 0, 0), 160, 416);
+    const next = blueAction(worldWithGroundedPackages([far, near]));
+
+    expect(next.couriers.blue.carriedPackageId).toBe("package-near");
+    expect(next.packages.find((p) => p.id === "package-near")?.lifecycleState).toBe("carried");
+    expect(next.packages.find((p) => p.id === "package-far")?.lifecycleState).toBe("grounded");
+  });
+
+  it("breaks equal-distance ties deterministically by the lower stable id", () => {
+    // Both packages are exactly 20px from the courier centre (one left, one right).
+    const left = placePackageOnGround(createPackageBody("package-b", 0, 0), 100, 416);
+    const right = placePackageOnGround(createPackageBody("package-a", 0, 0), 140, 416);
+    const next = blueAction(worldWithGroundedPackages([left, right]));
+
+    expect(next.couriers.blue.carriedPackageId).toBe("package-a");
+  });
+
+  it("picks up nothing when the only package is out of range", () => {
+    const outOfRange = placePackageOnGround(createPackageBody("package-far", 0, 0), 320, 416);
+    const next = blueAction(worldWithGroundedPackages([outOfRange]));
+
+    expect(next.couriers.blue.carriedPackageId).toBeNull();
+    expect(next.packages[0]?.lifecycleState).toBe("grounded");
+  });
+
+  it("ignores delivered packages as pickup candidates", () => {
+    const delivered: PackageBody = {
+      ...placePackageOnGround(createPackageBody("package-done", 0, 0), 130, 416),
+      lifecycleState: "delivered",
+    };
+    const next = blueAction(worldWithGroundedPackages([delivered]));
+
+    expect(next.couriers.blue.carriedPackageId).toBeNull();
+  });
+});
+
+describe("stepGameWorld determinism", () => {
+  // A fixed, tick-indexed input timeline. Index i drives tick i for each team.
+  const BLUE_TIMELINE: readonly Partial<TeamInputState>[] = [
+    { actionPressedThisTick: true }, // grab package at depot
+    { right: true },
+    { right: true },
+    { right: true, jumpPressedThisTick: true },
+    { right: true },
+    { left: true, right: true }, // brake
+    { actionPressedThisTick: true }, // place it down
+    {},
+  ];
+  const RED_TIMELINE: readonly Partial<TeamInputState>[] = [
+    { left: true },
+    { left: true, jumpPressedThisTick: true },
+    { left: true },
+    {},
+    { right: true },
+    { right: true },
+    {},
+    {},
+  ];
+
+  function replay(): GameWorldState {
+    const cfg = config();
+    let world = createInitialWorldState(cfg, {
+      blue: cfg.depotPosition,
+      red: { x: 820, y: 480 - 64 },
+    });
+    for (let i = 0; i < BLUE_TIMELINE.length; i += 1) {
+      world = stepGameWorld(
+        world,
+        idleInputs({ blue: BLUE_TIMELINE[i] ?? {}, red: RED_TIMELINE[i] ?? {} }),
+        cfg,
+        1 / 60,
+      );
+    }
+    return world;
+  }
+
+  function hashState(world: GameWorldState): string {
+    // Order-stable, allocation-free-enough serialization of everything gameplay-visible.
+    const couriers = (["blue", "red"] as const).map((t) => {
+      const c = world.couriers[t];
+      return `${t}:${c.x.toFixed(4)},${c.y.toFixed(4)},${c.velocityX.toFixed(4)},${c.velocityY.toFixed(4)},${c.facing},${c.grounded},${c.carriedPackageId}`;
+    });
+    const packages = world.packages
+      .map(
+        (p) =>
+          `${p.id}:${p.lifecycleState},${p.x.toFixed(4)},${p.y.toFixed(4)},${p.carriedByTeamId}`,
+      )
+      .sort();
+    return `t${world.tick}|${couriers.join("|")}|${packages.join("|")}|d${world.deliveries.blue},${world.deliveries.red}`;
+  }
+
+  it("produces an identical final state hash across independent replays of the same inputs", () => {
+    expect(hashState(replay())).toBe(hashState(replay()));
+  });
+
+  it("is not vacuous: the replayed timeline actually moves the world", () => {
+    const world = replay();
+    // Blue picked up then placed the package; it must have left the depot origin.
+    expect(world.tick).toBe(BLUE_TIMELINE.length);
+    expect(world.packages[0]?.x).not.toBe(config().depotPosition.x);
   });
 });
