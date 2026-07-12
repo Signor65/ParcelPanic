@@ -24,5 +24,16 @@ export default tseslint.config(
       "@typescript-eslint/consistent-type-imports": "error",
     },
   },
+  {
+    // Node-executed JavaScript (hook scripts, config) uses Node globals.
+    files: ["scripts/**/*.{mjs,cjs,js}", "*.config.{js,mjs,cjs,ts}"],
+    languageOptions: {
+      globals: {
+        process: "readonly",
+        Buffer: "readonly",
+        console: "readonly",
+      },
+    },
+  },
   eslintConfigPrettier,
 );
