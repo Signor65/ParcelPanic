@@ -1,4 +1,5 @@
 import type {
+  LevelCrossing,
   LevelDefinition,
   LevelDeliveryZone,
   LevelPoint,
@@ -100,6 +101,42 @@ function validateTrafficLane(
   };
 }
 
+function validateCrossing(value: unknown, path: string, issues: string[]): LevelCrossing | null {
+  if (!isRecord(value)) {
+    issues.push(`${path} must be an object`);
+    return null;
+  }
+  const { id, zone, button, walkDurationTicks, warningDurationTicks, cooldownTicks } = value;
+  if (typeof id !== "string" || id.length === 0) {
+    issues.push(`${path}.id must be a non-empty string`);
+    return null;
+  }
+  const validatedZone = validateRect(zone, `${path}.zone`, issues);
+  const validatedButton = validatePoint(button, `${path}.button`, issues);
+  if (
+    !isFiniteNumber(walkDurationTicks) ||
+    !isFiniteNumber(warningDurationTicks) ||
+    !isFiniteNumber(cooldownTicks) ||
+    walkDurationTicks < 1 ||
+    warningDurationTicks < 1 ||
+    cooldownTicks < 0
+  ) {
+    issues.push(
+      `${path} must have walkDurationTicks >= 1, warningDurationTicks >= 1 and cooldownTicks >= 0`,
+    );
+    return null;
+  }
+  if (validatedZone === null || validatedButton === null) return null;
+  return {
+    id,
+    zone: validatedZone,
+    button: validatedButton,
+    walkDurationTicks,
+    warningDurationTicks,
+    cooldownTicks,
+  };
+}
+
 function validateDeliveryZone(
   value: unknown,
   path: string,
@@ -192,6 +229,10 @@ export function validateLevelDefinition(data: unknown): LevelDefinition {
 
   const randomSeed = isFiniteNumber(data.randomSeed) ? data.randomSeed : 0;
 
+  // Optional single crossing.
+  const crossing =
+    data.crossing === undefined ? undefined : validateCrossing(data.crossing, "crossing", issues);
+
   if (
     issues.length > 0 ||
     id === null ||
@@ -201,7 +242,8 @@ export function validateLevelDefinition(data: unknown): LevelDefinition {
     staticRects.some((rect) => rect === null) ||
     deliveryZones.some((zone) => zone === null) ||
     trafficLanes.some((lane) => lane === null) ||
-    safePavementMarkers.some((point) => point === null)
+    safePavementMarkers.some((point) => point === null) ||
+    crossing === null
   ) {
     throw new LevelValidationError(`Level definition is invalid: ${issues.join("; ")}`, issues);
   }
@@ -215,5 +257,6 @@ export function validateLevelDefinition(data: unknown): LevelDefinition {
     trafficLanes: trafficLanes as LevelTrafficLane[],
     safePavementMarkers: safePavementMarkers as LevelPoint[],
     randomSeed,
+    ...(crossing === undefined ? {} : { crossing }),
   };
 }

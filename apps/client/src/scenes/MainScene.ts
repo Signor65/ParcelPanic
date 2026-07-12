@@ -16,6 +16,7 @@ import { CourierView } from "../rendering/CourierView.js";
 import { PackageView } from "../rendering/PackageView.js";
 import { ChargeIndicatorView } from "../rendering/ChargeIndicatorView.js";
 import { TrafficView } from "../rendering/TrafficView.js";
+import { CrossingView } from "../rendering/CrossingView.js";
 import { renderLevel } from "../rendering/LevelView.js";
 import { ScoreboardView } from "../ui/ScoreboardView.js";
 
@@ -31,6 +32,7 @@ export class MainScene extends Phaser.Scene {
   private chargeIndicators!: TeamRecord<ChargeIndicatorView>;
   private packageView!: PackageView;
   private trafficView!: TrafficView;
+  private crossingView: CrossingView | null = null;
   private scoreboard!: ScoreboardView;
   private latestInputs!: TeamRecord<TeamInputState>;
   private lastTimeMs = 0;
@@ -50,6 +52,7 @@ export class MainScene extends Phaser.Scene {
       trafficLanes: level.trafficLanes,
       safePavementMarkers: level.safePavementMarkers,
       randomSeed: level.randomSeed,
+      ...(level.crossing === undefined ? {} : { crossing: level.crossing }),
     };
     this.world = createInitialWorldState(this.config, level.spawnPoints);
 
@@ -65,6 +68,9 @@ export class MainScene extends Phaser.Scene {
     };
     this.packageView = new PackageView(this, PACKAGE_COLOR);
     this.trafficView = new TrafficView(this);
+    if (this.config.crossing !== undefined) {
+      this.crossingView = new CrossingView(this, this.config.crossing);
+    }
     this.scoreboard = new ScoreboardView(document);
     this.inputAggregator = new InputAggregator(window);
     this.latestInputs = this.inputAggregator.sample(0);
@@ -108,6 +114,7 @@ export class MainScene extends Phaser.Scene {
     );
 
     this.trafficView.render(this.world.traffic.vehicles, this.lastTimeMs);
+    this.crossingView?.render(this.world.crossing, this.world.tick);
 
     const carriedPackage = this.world.packages[0];
     if (carriedPackage !== undefined) {

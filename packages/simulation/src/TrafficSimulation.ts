@@ -66,6 +66,31 @@ export interface TrafficState {
   readonly rng: RngState;
 }
 
+// A lane's stop line: vehicles halt so their leading edge reaches `nearEdgeX` (keeping the
+// whole vehicle out of the crossing). Straight-lane geometry, so start/end x map linearly to
+// path progress.
+export interface LaneStopLine {
+  readonly nearEdgeX: number;
+  readonly directionX: 1 | -1;
+  readonly startX: number;
+  readonly endX: number;
+}
+
+// When present, a vehicle may not advance past its lane's stop line unless it is already at
+// or beyond it (a vehicle already inside the crossing cannot instantly stop). Applied only
+// while a crossing light is red.
+export interface TrafficStopControl {
+  readonly stopLineByLane: ReadonlyMap<string, LaneStopLine>;
+}
+
+// The path progress at which a vehicle of the given width halts so its leading edge sits at
+// the stop line.
+function stopProgressForWidth(stop: LaneStopLine, width: number): number {
+  const halfWidth = width / 2;
+  const stopCenterX = stop.directionX > 0 ? stop.nearEdgeX - halfWidth : stop.nearEdgeX + halfWidth;
+  return (stopCenterX - stop.startX) / (stop.endX - stop.startX);
+}
+
 function pathLength(path: readonly LanePoint[]): number {
   let length = 0;
   for (let i = 1; i < path.length; i += 1) {
@@ -145,6 +170,7 @@ export function stepTraffic(
   traffic: TrafficState,
   lanes: readonly TrafficLane[],
   dtSeconds: number,
+  stopControl?: TrafficStopControl,
 ): TrafficState {
   const laneById = new Map(lanes.map((lane) => [lane.id, lane]));
 
@@ -155,8 +181,18 @@ export function stepTraffic(
     if (lane === undefined) continue;
     const def = VEHICLE_DEFINITIONS[vehicle.type];
     const total = pathLength(lane.path);
-    const nextProgress =
+    let nextProgress =
       total === 0 ? 1 : vehicle.pathProgress + (def.speedPxPerS * dtSeconds) / total;
+
+    // Halt at the stop line if red, unless the vehicle is already past it.
+    const stopLine = stopControl?.stopLineByLane.get(vehicle.laneId);
+    if (stopLine !== undefined) {
+      const stopProgress = stopProgressForWidth(stopLine, def.width);
+      if (nextProgress > stopProgress && vehicle.pathProgress <= stopProgress) {
+        nextProgress = stopProgress;
+      }
+    }
+
     if (nextProgress >= 1) continue;
     advanced.push(placeVehicle(lane, vehicle.type, vehicle.id, nextProgress));
   }

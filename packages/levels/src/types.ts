@@ -24,6 +24,15 @@ export interface LevelTrafficLane {
   readonly maxSpawnIntervalTicks: number;
 }
 
+export interface LevelCrossing {
+  readonly id: string;
+  readonly zone: LevelRect;
+  readonly button: LevelPoint;
+  readonly walkDurationTicks: number;
+  readonly warningDurationTicks: number;
+  readonly cooldownTicks: number;
+}
+
 export interface LevelDefinition {
   readonly id: string;
   readonly staticRects: readonly LevelRect[];
@@ -33,4 +42,5 @@ export interface LevelDefinition {
   readonly trafficLanes: readonly LevelTrafficLane[];
   readonly safePavementMarkers: readonly LevelPoint[];
   readonly randomSeed: number;
+  readonly crossing?: LevelCrossing;
 }
