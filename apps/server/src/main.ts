@@ -3,21 +3,30 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
 import { Server, WebSocketTransport } from "colyseus";
+import { loadLevelFromFile } from "@parcel-panic/levels/loader";
 import { MatchRoom } from "./rooms/MatchRoom.js";
 
 const DIRNAME = path.dirname(fileURLToPath(import.meta.url));
 const CLIENT_STATIC_DIR = path.resolve(DIRNAME, "../../client/dist");
+const LEVEL_PATH = path.resolve(DIRNAME, "../../../levels/main-street.json");
 
-const app = express();
-app.use(express.static(CLIENT_STATIC_DIR));
+async function main(): Promise<void> {
+  const level = await loadLevelFromFile(LEVEL_PATH);
 
-const httpServer = http.createServer(app);
-const gameServer = new Server({ transport: new WebSocketTransport({ server: httpServer }) });
+  const app = express();
+  app.use(express.static(CLIENT_STATIC_DIR));
 
-gameServer.define("match", MatchRoom);
+  const httpServer = http.createServer(app);
+  const gameServer = new Server({ transport: new WebSocketTransport({ server: httpServer }) });
 
-const port = Number(process.env.PORT ?? 2567);
+  gameServer.define("match", MatchRoom, { level });
 
-gameServer.listen(port).then(() => {
+  const port = Number(process.env.PORT ?? 2567);
+  await gameServer.listen(port);
   console.log(`Parcel Panic server listening on port ${port}`);
+}
+
+main().catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
 });
