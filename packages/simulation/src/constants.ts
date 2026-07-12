@@ -47,3 +47,10 @@ export const PACKAGE_BOUNCE_HORIZONTAL_DAMPING = 0.7;
 export const STUN_DURATION_TICKS = TICKS_PER_SECOND; // ~1 second
 export const COLLISION_IMPULSE_PX_PER_S = 280;
 export const COLLISION_UPWARD_IMPULSE_PX_PER_S = 360;
+
+// Package condition. Damage from an impact is (impactSpeed - threshold) scaled by a per-speed
+// factor and the package's fragility, so a gentle placement (~0 speed) does no damage.
+export const PACKAGE_MAX_CONDITION = 100;
+export const DAMAGE_SPEED_THRESHOLD_PX_PER_S = 100;
+export const DAMAGE_PER_IMPACT_SPEED = 0.3;
+export const PACKAGE_RESPAWN_DELAY_TICKS = 2 * TICKS_PER_SECOND; // ~2 seconds

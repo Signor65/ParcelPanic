@@ -163,8 +163,16 @@ describe("stepGameWorld pickup targeting priority", () => {
 
   it("picks up the nearest in-range package when several are candidates", () => {
     // near: dx=20 from centre; far: dx=40. Both level with the courier (dy=0) and in range.
-    const near = placePackageOnGround(createPackageBody("package-near", 0, 0), 140, 416);
-    const far = placePackageOnGround(createPackageBody("package-far", 0, 0), 160, 416);
+    const near = placePackageOnGround(
+      createPackageBody("package-near", "standard-box", 0, 0),
+      140,
+      416,
+    );
+    const far = placePackageOnGround(
+      createPackageBody("package-far", "standard-box", 0, 0),
+      160,
+      416,
+    );
     const next = blueAction(worldWithGroundedPackages([far, near]));
 
     expect(next.couriers.blue.carriedPackageId).toBe("package-near");
@@ -174,15 +182,27 @@ describe("stepGameWorld pickup targeting priority", () => {
 
   it("breaks equal-distance ties deterministically by the lower stable id", () => {
     // Both packages are exactly 20px from the courier centre (one left, one right).
-    const left = placePackageOnGround(createPackageBody("package-b", 0, 0), 100, 416);
-    const right = placePackageOnGround(createPackageBody("package-a", 0, 0), 140, 416);
+    const left = placePackageOnGround(
+      createPackageBody("package-b", "standard-box", 0, 0),
+      100,
+      416,
+    );
+    const right = placePackageOnGround(
+      createPackageBody("package-a", "standard-box", 0, 0),
+      140,
+      416,
+    );
     const next = blueAction(worldWithGroundedPackages([left, right]));
 
     expect(next.couriers.blue.carriedPackageId).toBe("package-a");
   });
 
   it("picks up nothing when the only package is out of range", () => {
-    const outOfRange = placePackageOnGround(createPackageBody("package-far", 0, 0), 320, 416);
+    const outOfRange = placePackageOnGround(
+      createPackageBody("package-far", "standard-box", 0, 0),
+      320,
+      416,
+    );
     const next = blueAction(worldWithGroundedPackages([outOfRange]));
 
     expect(next.couriers.blue.carriedPackageId).toBeNull();
@@ -191,7 +211,7 @@ describe("stepGameWorld pickup targeting priority", () => {
 
   it("ignores delivered packages as pickup candidates", () => {
     const delivered: PackageBody = {
-      ...placePackageOnGround(createPackageBody("package-done", 0, 0), 130, 416),
+      ...placePackageOnGround(createPackageBody("package-done", "standard-box", 0, 0), 130, 416),
       lifecycleState: "delivered",
     };
     const next = blueAction(worldWithGroundedPackages([delivered]));
