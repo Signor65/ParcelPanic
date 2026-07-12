@@ -6,8 +6,12 @@ import { createCourierBody, stepCourierPhysics } from "./CourierSimulation.js";
 import type { PackageBody } from "./PackageSimulation.js";
 import {
   attachPackageToCarrier,
+  computeThrowVelocity,
   createPackageBody,
+  isThrowCharge,
   placePackageOnGround,
+  stepThrownPackage,
+  throwPackage,
 } from "./PackageSimulation.js";
 import { CARRY_ANCHOR_OFFSET_Y_PX, PICKUP_RANGE_PX } from "./constants.js";
 
@@ -50,8 +54,11 @@ function courierCenterX(courier: CourierBody): number {
 }
 
 function distanceToCourier(pkg: PackageBody, courier: CourierBody): number {
+  // Measure centre-to-centre. `pkg.y` is the package bottom and `courier.y` its top,
+  // so a floor-resting package would otherwise sit ~one courier-height away and fall
+  // outside pickup range, making a thrown package impossible to retrieve.
   const dx = pkg.x - courierCenterX(courier);
-  const dy = pkg.y - courier.y;
+  const dy = pkg.y - pkg.height / 2 - (courier.y + courier.height / 2);
   return Math.sqrt(dx * dx + dy * dy);
 }
 
@@ -92,6 +99,7 @@ function courierRect(courier: CourierBody): Rect {
 function resolveActionForTeam(
   teamId: TeamId,
   courier: CourierBody,
+  input: TeamInputState,
   packages: readonly PackageBody[],
   deliveries: TeamRecord<number>,
   deliveryZones: readonly DeliveryZone[],
@@ -101,10 +109,14 @@ function resolveActionForTeam(
   packages: readonly PackageBody[];
   deliveries: TeamRecord<number>;
 } {
+  const unchanged = { courier, packages, deliveries };
+
+  // Empty-handed: a press attempts a pickup. Releases do nothing.
   if (courier.carriedPackageId === null) {
+    if (!input.actionPressedThisTick) return unchanged;
     const target = findPickupTarget(packages, courier);
     if (target === null) {
-      return { courier, packages, deliveries };
+      return unchanged;
     }
     const anchor = carryAnchor(courier);
     const updatedPackages = packages.map((pkg) =>
@@ -116,6 +128,9 @@ function resolveActionForTeam(
       deliveries,
     };
   }
+
+  // Carrying: a press only begins/continues charging; the release resolves the action.
+  if (!input.actionReleasedThisTick) return unchanged;
 
   const carriedId = courier.carriedPackageId;
   const zone = deliveryZones.find((z) => z.teamId === teamId);
@@ -130,6 +145,22 @@ function resolveActionForTeam(
       courier: { ...courier, carriedPackageId: null },
       packages: updatedPackages,
       deliveries: updatedDeliveries,
+    };
+  }
+
+  if (isThrowCharge(input.actionHeldDurationMs)) {
+    const anchor = carryAnchor(courier);
+    const { velocityX, velocityY } = computeThrowVelocity(
+      courier.facing,
+      input.actionHeldDurationMs,
+    );
+    const updatedPackages = packages.map((pkg) =>
+      pkg.id === carriedId ? throwPackage(pkg, anchor.x, anchor.y, velocityX, velocityY) : pkg,
+    );
+    return {
+      courier: { ...courier, carriedPackageId: null },
+      packages: updatedPackages,
+      deliveries,
     };
   }
 
@@ -172,10 +203,12 @@ export function stepGameWorld(
   }
 
   for (const teamId of teamIds) {
-    if (!getTeam(inputs, teamId).actionPressedThisTick) continue;
+    const input = getTeam(inputs, teamId);
+    if (!input.actionPressedThisTick && !input.actionReleasedThisTick) continue;
     const result = resolveActionForTeam(
       teamId,
       getTeam(couriers, teamId),
+      input,
       packages,
       deliveries,
       config.deliveryZones,
@@ -191,6 +224,11 @@ export function stepGameWorld(
     const anchor = carryAnchor(getTeam(couriers, pkg.carriedByTeamId));
     return { ...pkg, x: anchor.x, y: anchor.y };
   });
+
+  // Integrate in-flight packages after carry anchoring; thrown packages are not carried.
+  packages = packages.map((pkg) =>
+    pkg.lifecycleState === "thrown" ? stepThrownPackage(pkg, dtSeconds, config.staticRects) : pkg,
+  );
 
   return {
     tick: world.tick + 1,

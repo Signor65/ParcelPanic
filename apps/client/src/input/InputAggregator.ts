@@ -67,11 +67,18 @@ export class InputAggregator {
     const jumpPressedThisTick = jumpHeld && !previous.jumpHeld;
     const actionPressedThisTick = actionHeld && !previous.actionHeld;
     const actionReleasedThisTick = !actionHeld && previous.actionHeld;
-    const actionHeldDurationMs = actionHeld ? previous.actionHeldDurationMs + dtMs : 0;
+
+    // While held, accumulate the charge. On the release tick, report the final
+    // accumulated charge (not 0) so the simulation can resolve place vs throw.
+    const actionHeldDurationMs = actionHeld
+      ? previous.actionHeldDurationMs + dtMs
+      : actionReleasedThisTick
+        ? previous.actionHeldDurationMs
+        : 0;
 
     previous.jumpHeld = jumpHeld;
     previous.actionHeld = actionHeld;
-    previous.actionHeldDurationMs = actionHeldDurationMs;
+    previous.actionHeldDurationMs = actionHeld ? actionHeldDurationMs : 0;
 
     return {
       left: this.heldKeys.has(bindings.left),

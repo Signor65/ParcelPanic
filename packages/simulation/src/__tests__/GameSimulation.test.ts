@@ -7,8 +7,18 @@ import {
   type GameWorldConfig,
   type GameWorldState,
 } from "../GameSimulation.js";
-import { createPackageBody, placePackageOnGround } from "../PackageSimulation.js";
+import {
+  computeThrowVelocity,
+  createPackageBody,
+  placePackageOnGround,
+  throwPackage,
+} from "../PackageSimulation.js";
 import type { PackageBody } from "../PackageSimulation.js";
+import {
+  THROW_MAX_SPEED_PX_PER_S,
+  THROW_MIN_CHARGE_MS,
+  THROW_MIN_SPEED_PX_PER_S,
+} from "../constants.js";
 import type { Rect } from "../collision/aabb.js";
 
 const FLOOR: Rect = { x: 0, y: 480, width: 960, height: 60 };
@@ -79,9 +89,10 @@ describe("stepGameWorld package lifecycle", () => {
       1 / 60,
     );
 
+    // A quick action release (below the throw charge) places the package gently.
     const placed = stepGameWorld(
       world,
-      idleInputs({ blue: { actionPressedThisTick: true } }),
+      idleInputs({ blue: { actionReleasedThisTick: true, actionHeldDurationMs: 100 } }),
       cfg,
       1 / 60,
     );
@@ -114,7 +125,7 @@ describe("stepGameWorld package lifecycle", () => {
 
     const delivered = stepGameWorld(
       carrying,
-      idleInputs({ blue: { actionPressedThisTick: true } }),
+      idleInputs({ blue: { actionReleasedThisTick: true, actionHeldDurationMs: 100 } }),
       cfg,
       1 / 60,
     );
@@ -195,8 +206,8 @@ describe("stepGameWorld determinism", () => {
     { right: true, jumpPressedThisTick: true },
     { right: true },
     { left: true, right: true }, // brake
-    { actionPressedThisTick: true }, // place it down
-    {},
+    { actionPressedThisTick: true }, // begin charging the throw
+    { actionReleasedThisTick: true, actionHeldDurationMs: 500 }, // release -> throw
   ];
   const RED_TIMELINE: readonly Partial<TeamInputState>[] = [
     { left: true },
@@ -247,8 +258,160 @@ describe("stepGameWorld determinism", () => {
 
   it("is not vacuous: the replayed timeline actually moves the world", () => {
     const world = replay();
-    // Blue picked up then placed the package; it must have left the depot origin.
+    // Blue picked up, carried, then threw the package; it must have left the depot origin.
     expect(world.tick).toBe(BLUE_TIMELINE.length);
     expect(world.packages[0]?.x).not.toBe(config().depotPosition.x);
+  });
+});
+
+describe("package throwing", () => {
+  const FLOOR_TOP_Y = 480;
+
+  // Blue courier standing on the floor, mid-level (clear of both delivery zones),
+  // carrying package-1 with the given facing.
+  function carryingWorld(facing: -1 | 1, courierX = 400): GameWorldState {
+    const cfg = config();
+    const base = createInitialWorldState(cfg, {
+      blue: { x: courierX, y: FLOOR_TOP_Y - 64 },
+      red: { x: 820, y: FLOOR_TOP_Y - 64 },
+    });
+    return {
+      ...base,
+      couriers: {
+        ...base.couriers,
+        blue: { ...base.couriers.blue, grounded: true, facing, carriedPackageId: "package-1" },
+      },
+      packages: [
+        {
+          ...base.packages[0]!,
+          lifecycleState: "carried" as const,
+          carriedByTeamId: "blue" as const,
+        },
+      ],
+    };
+  }
+
+  function releaseBlue(world: GameWorldState, heldMs: number): GameWorldState {
+    return stepGameWorld(
+      world,
+      idleInputs({ blue: { actionReleasedThisTick: true, actionHeldDurationMs: heldMs } }),
+      config(),
+      1 / 60,
+    );
+  }
+
+  it("places gently (not throws) when released just below the minimum charge", () => {
+    const next = releaseBlue(carryingWorld(1), THROW_MIN_CHARGE_MS - 1);
+    expect(next.couriers.blue.carriedPackageId).toBeNull();
+    expect(next.packages[0]?.lifecycleState).toBe("grounded");
+    expect(next.packages[0]?.velocityX).toBe(0);
+    expect(next.packages[0]?.velocityY).toBe(0);
+  });
+
+  it("throws exactly at the minimum charge threshold", () => {
+    const below = releaseBlue(carryingWorld(1), THROW_MIN_CHARGE_MS - 1);
+    const atThreshold = releaseBlue(carryingWorld(1), THROW_MIN_CHARGE_MS);
+    expect(below.packages[0]?.lifecycleState).toBe("grounded");
+    expect(atThreshold.packages[0]?.lifecycleState).toBe("thrown");
+    expect(atThreshold.couriers.blue.carriedPackageId).toBeNull();
+  });
+
+  it("caps charge above the maximum so extra hold time adds no velocity", () => {
+    const atMax = computeThrowVelocity(1, 900);
+    const wayOverMax = computeThrowVelocity(1, 5000);
+    expect(wayOverMax).toEqual(atMax);
+    expect(atMax.velocityX).toBeCloseTo(THROW_MAX_SPEED_PX_PER_S, 5);
+  });
+
+  it("throws in the courier's facing direction", () => {
+    expect(computeThrowVelocity(1, 500).velocityX).toBeGreaterThan(0);
+    expect(computeThrowVelocity(-1, 500).velocityX).toBeLessThan(0);
+
+    const leftThrow = releaseBlue(carryingWorld(-1), 500);
+    expect(leftThrow.packages[0]?.velocityX).toBeLessThan(0);
+    const rightThrow = releaseBlue(carryingWorld(1), 500);
+    expect(rightThrow.packages[0]?.velocityX).toBeGreaterThan(0);
+  });
+
+  it("scales throw velocity deterministically with charge duration", () => {
+    // Minimum charge -> minimum speed; midpoint charge -> midpoint speed; upward launch.
+    expect(computeThrowVelocity(1, THROW_MIN_CHARGE_MS).velocityX).toBeCloseTo(
+      THROW_MIN_SPEED_PX_PER_S,
+      5,
+    );
+    const midpoint = computeThrowVelocity(1, 625);
+    expect(midpoint.velocityX).toBeCloseTo(
+      (THROW_MIN_SPEED_PX_PER_S + THROW_MAX_SPEED_PX_PER_S) / 2,
+      5,
+    );
+    expect(midpoint.velocityY).toBeLessThan(0);
+    expect(computeThrowVelocity(1, 700).velocityX).toBeGreaterThan(
+      computeThrowVelocity(1, 400).velocityX,
+    );
+  });
+
+  it("bounces off the floor with reduced, reversed vertical velocity", () => {
+    const cfg = config();
+    const base = createInitialWorldState(cfg, {
+      blue: { x: 100, y: FLOOR_TOP_Y - 64 },
+      red: { x: 820, y: FLOOR_TOP_Y - 64 },
+    });
+    // A thrown package 2px above the floor moving fast downward will hit it this step.
+    const descending = throwPackage(base.packages[0]!, 400, FLOOR_TOP_Y - 2, 120, 400);
+    const world: GameWorldState = { ...base, packages: [descending] };
+
+    const next = stepGameWorld(world, idleInputs(), cfg, 1 / 60);
+    const pkg = next.packages[0]!;
+    expect(pkg.lifecycleState).toBe("thrown");
+    expect(pkg.velocityY).toBeLessThan(0); // reversed: now heading up
+    expect(Math.abs(pkg.velocityY)).toBeLessThan(400); // limited: lost energy
+  });
+
+  it("settles to a grounded, at-rest state after landing", () => {
+    let world = releaseBlue(carryingWorld(1, 200), 400);
+    expect(world.packages[0]?.lifecycleState).toBe("thrown");
+
+    for (let i = 0; i < 1000 && world.packages[0]?.lifecycleState === "thrown"; i += 1) {
+      world = stepGameWorld(world, idleInputs(), config(), 1 / 60);
+    }
+
+    const pkg = world.packages[0]!;
+    expect(pkg.lifecycleState).toBe("grounded");
+    expect(pkg.velocityX).toBe(0);
+    expect(pkg.velocityY).toBe(0);
+    expect(pkg.y).toBe(FLOOR_TOP_Y); // resting on the floor top
+  });
+
+  it("can be picked up again once it has landed", () => {
+    // Throw, let it settle, then stand a courier over it and press action.
+    let world = releaseBlue(carryingWorld(1, 200), 400);
+    for (let i = 0; i < 1000 && world.packages[0]?.lifecycleState === "thrown"; i += 1) {
+      world = stepGameWorld(world, idleInputs(), config(), 1 / 60);
+    }
+    expect(world.packages[0]?.lifecycleState).toBe("grounded");
+
+    const landedX = world.packages[0]!.x;
+    world = {
+      ...world,
+      couriers: {
+        ...world.couriers,
+        blue: {
+          ...world.couriers.blue,
+          x: landedX - 20, // centre over the landed package
+          y: FLOOR_TOP_Y - 64,
+          grounded: true,
+          carriedPackageId: null,
+        },
+      },
+    };
+
+    const picked = stepGameWorld(
+      world,
+      idleInputs({ blue: { actionPressedThisTick: true } }),
+      config(),
+      1 / 60,
+    );
+    expect(picked.couriers.blue.carriedPackageId).toBe("package-1");
+    expect(picked.packages[0]?.lifecycleState).toBe("carried");
   });
 });
