@@ -1,0 +1,16 @@
+{
+  "id": "main-street-vertical-slice",
+  "staticRects": [
+    { "x": 0, "y": 480, "width": 960, "height": 60 },
+    { "x": 380, "y": 360, "width": 200, "height": 24 }
+  ],
+  "spawnPoints": {
+    "blue": { "x": 80, "y": 400 },
+    "red": { "x": 820, "y": 400 }
+  },
+  "deliveryZones": [
+    { "teamId": "blue", "rect": { "x": 10, "y": 420, "width": 90, "height": 60 } },
+    { "teamId": "red", "rect": { "x": 860, "y": 420, "width": 90, "height": 60 } }
+  ],
+  "depotPosition": { "x": 460, "y": 420 }
+}

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Parcel Panic</title>
+    <link rel="stylesheet" href="/src/ui/overlay.css" />
+  </head>
+  <body>
+    <div id="game-root"></div>
+    <div id="scoreboard">
+      <div class="scoreboard-team scoreboard-team--blue">
+        <span class="scoreboard-label">BLUE</span>
+        <span id="score-blue" class="scoreboard-value">0</span>
+      </div>
+      <div class="scoreboard-team scoreboard-team--red">
+        <span class="scoreboard-label">RED</span>
+        <span id="score-red" class="scoreboard-value">0</span>
+      </div>
+    </div>
+    <div id="control-legend">
+      <div class="control-legend-team control-legend-team--blue">
+        <strong>BLUE</strong> — A left · D right · W jump · S action
+      </div>
+      <div class="control-legend-team control-legend-team--red">
+        <strong>RED</strong> — ← left · → right · ↑ jump · ↓ action
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

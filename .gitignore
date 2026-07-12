@@ -1,0 +1,14 @@
+node_modules
+dist
+build
+coverage
+.turbo
+*.tsbuildinfo
+*.log
+.env
+.env.local
+.DS_Store
+assets/runtime/*
+!assets/runtime/.gitkeep
+playwright-report
+test-results

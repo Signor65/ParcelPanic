@@ -1,0 +1,14 @@
+[
+  {
+    "source": "Parcel Panic project",
+    "pack": "Geometric placeholders",
+    "license": "Original artwork, no external license required",
+    "sourceUrl": "",
+    "files": [
+      "assets/runtime/courier-blue.svg",
+      "assets/runtime/courier-red.svg",
+      "assets/runtime/package-standard.svg",
+      "assets/runtime/delivery-zone.svg"
+    ]
+  }
+]

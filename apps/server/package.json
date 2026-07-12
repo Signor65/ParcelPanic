@@ -1,0 +1,23 @@
+{
+  "name": "@parcel-panic/server",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@colyseus/schema": "^4.0.7",
+    "@parcel-panic/levels": "workspace:*",
+    "@parcel-panic/protocol": "workspace:*",
+    "@parcel-panic/simulation": "workspace:*",
+    "colyseus": "^0.17.10",
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0"
+  }
+}

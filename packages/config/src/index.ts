@@ -1,0 +1,2 @@
+export const SIMULATION_TICKS_PER_SECOND = 60;
+export const NETWORK_PATCHES_PER_SECOND = 20;

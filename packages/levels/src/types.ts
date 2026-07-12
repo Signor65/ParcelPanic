@@ -1,0 +1,26 @@
+import type { TeamRecord } from "@parcel-panic/protocol";
+
+export interface LevelRect {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface LevelPoint {
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface LevelDeliveryZone {
+  readonly teamId: "blue" | "red";
+  readonly rect: LevelRect;
+}
+
+export interface LevelDefinition {
+  readonly id: string;
+  readonly staticRects: readonly LevelRect[];
+  readonly spawnPoints: TeamRecord<LevelPoint>;
+  readonly deliveryZones: readonly LevelDeliveryZone[];
+  readonly depotPosition: LevelPoint;
+}

@@ -1,0 +1,44 @@
+{
+  "name": "parcel-panic",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Parcel Panic - eight-player competitive delivery game",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @parcel-panic/client --filter @parcel-panic/server dev",
+    "build": "pnpm -r build",
+    "lint": "eslint . --max-warnings=0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run",
+    "test:simulation": "vitest run --project simulation",
+    "test:server": "vitest run --project server",
+    "test:e2e": "playwright test",
+    "assets:build": "tsx scripts/build-assets.ts",
+    "levels:validate": "tsx scripts/validate-levels.ts",
+    "simulation:run": "tsx scripts/simulate-match.ts"
+  },
+  "dependencies": {
+    "@parcel-panic/levels": "workspace:*",
+    "@parcel-panic/protocol": "workspace:*",
+    "@parcel-panic/simulation": "workspace:*"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "@playwright/test": "^1.49.1",
+    "@types/node": "^22.10.2",
+    "@vitest/coverage-v8": "^2.1.8",
+    "eslint": "^9.17.0",
+    "eslint-config-prettier": "^9.1.0",
+    "prettier": "^3.4.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.19.0",
+    "vitest": "^2.1.8"
+  },
+  "packageManager": "pnpm@9.15.0"
+}

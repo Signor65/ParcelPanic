@@ -1,0 +1,16 @@
+{
+  "name": "@parcel-panic/simulation",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@parcel-panic/config": "workspace:*",
+    "@parcel-panic/protocol": "workspace:*"
+  }
+}
