@@ -23,3 +23,19 @@ export const COURIER_HEIGHT_PX = 64;
 export const PACKAGE_SIZE_PX = 22;
 export const PICKUP_RANGE_PX = 52;
 export const CARRY_ANCHOR_OFFSET_Y_PX = -46;
+
+// Throw charging: a carry-action release below the minimum charge places gently;
+// at or above it the package is thrown. Charge is capped at the maximum.
+export const THROW_MIN_CHARGE_MS = 350;
+export const THROW_MAX_CHARGE_MS = 900;
+
+// Throw speed scales linearly with charge across the [min, max] charge band.
+export const THROW_MIN_SPEED_PX_PER_S = 360;
+export const THROW_MAX_SPEED_PX_PER_S = 720;
+// Upward launch component as a fraction of the throw speed (negative Y is up).
+export const THROW_LAUNCH_VERTICAL_RATIO = 0.5;
+
+// Thrown-package flight: limited bounce and a rest threshold below which it settles.
+export const PACKAGE_RESTITUTION = 0.4;
+export const PACKAGE_REST_SPEED_PX_PER_S = 50;
+export const PACKAGE_BOUNCE_HORIZONTAL_DAMPING = 0.7;

@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { validateLevelDefinition } from "@parcel-panic/levels";
-import type { TeamRecord } from "@parcel-panic/protocol";
+import type { TeamInputState, TeamRecord } from "@parcel-panic/protocol";
 import {
   FIXED_DT_MS,
   FIXED_DT_SECONDS,
@@ -14,6 +14,7 @@ import mainStreetLevelData from "../../../../levels/main-street.json";
 import { InputAggregator } from "../input/InputAggregator.js";
 import { CourierView } from "../rendering/CourierView.js";
 import { PackageView } from "../rendering/PackageView.js";
+import { ChargeIndicatorView } from "../rendering/ChargeIndicatorView.js";
 import { renderLevel } from "../rendering/LevelView.js";
 import { ScoreboardView } from "../ui/ScoreboardView.js";
 
@@ -26,8 +27,10 @@ export class MainScene extends Phaser.Scene {
   private config!: GameWorldConfig;
   private world!: GameWorldState;
   private courierViews!: TeamRecord<CourierView>;
+  private chargeIndicators!: TeamRecord<ChargeIndicatorView>;
   private packageView!: PackageView;
   private scoreboard!: ScoreboardView;
+  private latestInputs!: TeamRecord<TeamInputState>;
   private accumulatorMs = 0;
 
   constructor() {
@@ -50,9 +53,14 @@ export class MainScene extends Phaser.Scene {
       blue: new CourierView(this, BLUE_COLOR),
       red: new CourierView(this, RED_COLOR),
     };
+    this.chargeIndicators = {
+      blue: new ChargeIndicatorView(this),
+      red: new ChargeIndicatorView(this),
+    };
     this.packageView = new PackageView(this, PACKAGE_COLOR);
     this.scoreboard = new ScoreboardView(document);
     this.inputAggregator = new InputAggregator(window);
+    this.latestInputs = this.inputAggregator.sample(0);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.inputAggregator.dispose();
@@ -64,6 +72,7 @@ export class MainScene extends Phaser.Scene {
   override update(_time: number, deltaMs: number): void {
     this.accumulatorMs += deltaMs;
     const inputs = this.inputAggregator.sample(deltaMs);
+    this.latestInputs = inputs;
 
     let steps = 0;
     while (this.accumulatorMs >= FIXED_DT_MS && steps < MAX_CATCH_UP_STEPS) {
@@ -78,6 +87,17 @@ export class MainScene extends Phaser.Scene {
   private renderWorld(): void {
     this.courierViews.blue.render(this.world.couriers.blue);
     this.courierViews.red.render(this.world.couriers.red);
+
+    this.chargeIndicators.blue.render(
+      this.world.couriers.blue,
+      this.world.couriers.blue.carriedPackageId !== null,
+      this.latestInputs.blue.actionHeldDurationMs,
+    );
+    this.chargeIndicators.red.render(
+      this.world.couriers.red,
+      this.world.couriers.red.carriedPackageId !== null,
+      this.latestInputs.red.actionHeldDurationMs,
+    );
 
     const carriedPackage = this.world.packages[0];
     if (carriedPackage !== undefined) {
