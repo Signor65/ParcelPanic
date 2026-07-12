@@ -43,4 +43,6 @@ export interface LevelDefinition {
   readonly safePavementMarkers: readonly LevelPoint[];
   readonly randomSeed: number;
   readonly crossing?: LevelCrossing;
+  // Package definition id spawned at the depot. Omitted → the simulation default (standard box).
+  readonly startingPackageDefinitionId?: string;
 }

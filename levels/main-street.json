@@ -13,6 +13,7 @@
     { "teamId": "red", "rect": { "x": 860, "y": 420, "width": 90, "height": 60 } }
   ],
   "depotPosition": { "x": 460, "y": 420 },
+  "startingPackageDefinitionId": "fragile-cake",
   "trafficLanes": [
     {
       "id": "lane-eastbound",
