@@ -229,6 +229,19 @@ export function validateLevelDefinition(data: unknown): LevelDefinition {
 
   const randomSeed = isFiniteNumber(data.randomSeed) ? data.randomSeed : 0;
 
+  // Optional starting package type; the simulation validates the id against its registry.
+  let startingPackageDefinitionId: string | undefined;
+  if (data.startingPackageDefinitionId !== undefined) {
+    if (
+      typeof data.startingPackageDefinitionId === "string" &&
+      data.startingPackageDefinitionId.length > 0
+    ) {
+      startingPackageDefinitionId = data.startingPackageDefinitionId;
+    } else {
+      issues.push("startingPackageDefinitionId must be a non-empty string when present");
+    }
+  }
+
   // Optional single crossing.
   const crossing =
     data.crossing === undefined ? undefined : validateCrossing(data.crossing, "crossing", issues);
@@ -258,5 +271,6 @@ export function validateLevelDefinition(data: unknown): LevelDefinition {
     safePavementMarkers: safePavementMarkers as LevelPoint[],
     randomSeed,
     ...(crossing === undefined ? {} : { crossing }),
+    ...(startingPackageDefinitionId === undefined ? {} : { startingPackageDefinitionId }),
   };
 }

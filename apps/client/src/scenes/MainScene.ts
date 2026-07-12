@@ -54,7 +54,12 @@ export class MainScene extends Phaser.Scene {
       randomSeed: level.randomSeed,
       ...(level.crossing === undefined ? {} : { crossing: level.crossing }),
     };
-    this.world = createInitialWorldState(this.config, level.spawnPoints);
+    this.world = createInitialWorldState(
+      this.config,
+      level.spawnPoints,
+      "package-1",
+      level.startingPackageDefinitionId,
+    );
 
     renderLevel(this, level);
 

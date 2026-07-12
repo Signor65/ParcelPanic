@@ -41,4 +41,18 @@ describe("validateLevelDefinition", () => {
     level.staticRects = [{ x: 0, y: 0, width: 0, height: 10 }];
     expect(() => validateLevelDefinition(level)).toThrow(LevelValidationError);
   });
+
+  it("accepts and preserves an optional starting package definition id", () => {
+    const level = validLevel() as Record<string, unknown>;
+    level.startingPackageDefinitionId = "fragile-cake";
+    expect(validateLevelDefinition(level).startingPackageDefinitionId).toBe("fragile-cake");
+    // Omitted -> undefined (simulation applies its default).
+    expect(validateLevelDefinition(validLevel()).startingPackageDefinitionId).toBeUndefined();
+  });
+
+  it("rejects an empty starting package definition id", () => {
+    const level = validLevel() as Record<string, unknown>;
+    level.startingPackageDefinitionId = "";
+    expect(() => validateLevelDefinition(level)).toThrow(LevelValidationError);
+  });
 });
