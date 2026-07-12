@@ -15,6 +15,7 @@ import { InputAggregator } from "../input/InputAggregator.js";
 import { CourierView } from "../rendering/CourierView.js";
 import { PackageView } from "../rendering/PackageView.js";
 import { ChargeIndicatorView } from "../rendering/ChargeIndicatorView.js";
+import { TrafficView } from "../rendering/TrafficView.js";
 import { renderLevel } from "../rendering/LevelView.js";
 import { ScoreboardView } from "../ui/ScoreboardView.js";
 
@@ -29,8 +30,10 @@ export class MainScene extends Phaser.Scene {
   private courierViews!: TeamRecord<CourierView>;
   private chargeIndicators!: TeamRecord<ChargeIndicatorView>;
   private packageView!: PackageView;
+  private trafficView!: TrafficView;
   private scoreboard!: ScoreboardView;
   private latestInputs!: TeamRecord<TeamInputState>;
+  private lastTimeMs = 0;
   private accumulatorMs = 0;
 
   constructor() {
@@ -44,6 +47,9 @@ export class MainScene extends Phaser.Scene {
       staticRects: level.staticRects,
       deliveryZones: level.deliveryZones,
       depotPosition: level.depotPosition,
+      trafficLanes: level.trafficLanes,
+      safePavementMarkers: level.safePavementMarkers,
+      randomSeed: level.randomSeed,
     };
     this.world = createInitialWorldState(this.config, level.spawnPoints);
 
@@ -58,6 +64,7 @@ export class MainScene extends Phaser.Scene {
       red: new ChargeIndicatorView(this),
     };
     this.packageView = new PackageView(this, PACKAGE_COLOR);
+    this.trafficView = new TrafficView(this);
     this.scoreboard = new ScoreboardView(document);
     this.inputAggregator = new InputAggregator(window);
     this.latestInputs = this.inputAggregator.sample(0);
@@ -69,7 +76,8 @@ export class MainScene extends Phaser.Scene {
     this.renderWorld();
   }
 
-  override update(_time: number, deltaMs: number): void {
+  override update(time: number, deltaMs: number): void {
+    this.lastTimeMs = time;
     this.accumulatorMs += deltaMs;
     const inputs = this.inputAggregator.sample(deltaMs);
     this.latestInputs = inputs;
@@ -98,6 +106,8 @@ export class MainScene extends Phaser.Scene {
       this.world.couriers.red.carriedPackageId !== null,
       this.latestInputs.red.actionHeldDurationMs,
     );
+
+    this.trafficView.render(this.world.traffic.vehicles, this.lastTimeMs);
 
     const carriedPackage = this.world.packages[0];
     if (carriedPackage !== undefined) {

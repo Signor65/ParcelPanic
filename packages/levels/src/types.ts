@@ -17,10 +17,20 @@ export interface LevelDeliveryZone {
   readonly rect: LevelRect;
 }
 
+export interface LevelTrafficLane {
+  readonly id: string;
+  readonly path: readonly LevelPoint[];
+  readonly minSpawnIntervalTicks: number;
+  readonly maxSpawnIntervalTicks: number;
+}
+
 export interface LevelDefinition {
   readonly id: string;
   readonly staticRects: readonly LevelRect[];
   readonly spawnPoints: TeamRecord<LevelPoint>;
   readonly deliveryZones: readonly LevelDeliveryZone[];
   readonly depotPosition: LevelPoint;
+  readonly trafficLanes: readonly LevelTrafficLane[];
+  readonly safePavementMarkers: readonly LevelPoint[];
+  readonly randomSeed: number;
 }

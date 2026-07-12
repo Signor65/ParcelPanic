@@ -12,5 +12,30 @@
     { "teamId": "blue", "rect": { "x": 10, "y": 420, "width": 90, "height": 60 } },
     { "teamId": "red", "rect": { "x": 860, "y": 420, "width": 90, "height": 60 } }
   ],
-  "depotPosition": { "x": 460, "y": 420 }
+  "depotPosition": { "x": 460, "y": 420 },
+  "trafficLanes": [
+    {
+      "id": "lane-eastbound",
+      "path": [
+        { "x": 0, "y": 480 },
+        { "x": 960, "y": 480 }
+      ],
+      "minSpawnIntervalTicks": 150,
+      "maxSpawnIntervalTicks": 300
+    },
+    {
+      "id": "lane-westbound",
+      "path": [
+        { "x": 960, "y": 470 },
+        { "x": 0, "y": 470 }
+      ],
+      "minSpawnIntervalTicks": 150,
+      "maxSpawnIntervalTicks": 300
+    }
+  ],
+  "safePavementMarkers": [
+    { "x": 120, "y": 480 },
+    { "x": 840, "y": 480 }
+  ],
+  "randomSeed": 1337
 }

@@ -1,4 +1,10 @@
-import type { LevelDefinition, LevelDeliveryZone, LevelPoint, LevelRect } from "./types.js";
+import type {
+  LevelDefinition,
+  LevelDeliveryZone,
+  LevelPoint,
+  LevelRect,
+  LevelTrafficLane,
+} from "./types.js";
 
 export class LevelValidationError extends Error {
   constructor(
@@ -51,6 +57,47 @@ function validatePoint(value: unknown, path: string, issues: string[]): LevelPoi
     return null;
   }
   return { x, y };
+}
+
+function validateTrafficLane(
+  value: unknown,
+  path: string,
+  issues: string[],
+): LevelTrafficLane | null {
+  if (!isRecord(value)) {
+    issues.push(`${path} must be an object`);
+    return null;
+  }
+  const { id, path: lanePath, minSpawnIntervalTicks, maxSpawnIntervalTicks } = value;
+  if (typeof id !== "string" || id.length === 0) {
+    issues.push(`${path}.id must be a non-empty string`);
+    return null;
+  }
+  if (!Array.isArray(lanePath) || lanePath.length < 2) {
+    issues.push(`${path}.path must be an array of at least two points`);
+    return null;
+  }
+  const points = lanePath.map((point, index) =>
+    validatePoint(point, `${path}.path[${index}]`, issues),
+  );
+  if (
+    !isFiniteNumber(minSpawnIntervalTicks) ||
+    !isFiniteNumber(maxSpawnIntervalTicks) ||
+    minSpawnIntervalTicks < 1 ||
+    maxSpawnIntervalTicks < minSpawnIntervalTicks
+  ) {
+    issues.push(
+      `${path} must have 1 <= minSpawnIntervalTicks <= maxSpawnIntervalTicks (finite numbers)`,
+    );
+    return null;
+  }
+  if (points.some((point) => point === null)) return null;
+  return {
+    id,
+    path: points as LevelPoint[],
+    minSpawnIntervalTicks,
+    maxSpawnIntervalTicks,
+  };
 }
 
 function validateDeliveryZone(
@@ -122,6 +169,29 @@ export function validateLevelDefinition(data: unknown): LevelDefinition {
 
   const depotPosition = validatePoint(data.depotPosition, "depotPosition", issues);
 
+  // Traffic fields are optional; a level without a road defaults to no traffic.
+  const trafficLanesRaw = data.trafficLanes === undefined ? [] : data.trafficLanes;
+  if (!Array.isArray(trafficLanesRaw)) {
+    issues.push("trafficLanes must be an array when present");
+  }
+  const trafficLanes = Array.isArray(trafficLanesRaw)
+    ? trafficLanesRaw.map((lane, index) =>
+        validateTrafficLane(lane, `trafficLanes[${index}]`, issues),
+      )
+    : [];
+
+  const safeMarkersRaw = data.safePavementMarkers === undefined ? [] : data.safePavementMarkers;
+  if (!Array.isArray(safeMarkersRaw)) {
+    issues.push("safePavementMarkers must be an array when present");
+  }
+  const safePavementMarkers = Array.isArray(safeMarkersRaw)
+    ? safeMarkersRaw.map((point, index) =>
+        validatePoint(point, `safePavementMarkers[${index}]`, issues),
+      )
+    : [];
+
+  const randomSeed = isFiniteNumber(data.randomSeed) ? data.randomSeed : 0;
+
   if (
     issues.length > 0 ||
     id === null ||
@@ -129,7 +199,9 @@ export function validateLevelDefinition(data: unknown): LevelDefinition {
     redPoint === null ||
     depotPosition === null ||
     staticRects.some((rect) => rect === null) ||
-    deliveryZones.some((zone) => zone === null)
+    deliveryZones.some((zone) => zone === null) ||
+    trafficLanes.some((lane) => lane === null) ||
+    safePavementMarkers.some((point) => point === null)
   ) {
     throw new LevelValidationError(`Level definition is invalid: ${issues.join("; ")}`, issues);
   }
@@ -140,5 +212,8 @@ export function validateLevelDefinition(data: unknown): LevelDefinition {
     spawnPoints: { blue: bluePoint, red: redPoint },
     deliveryZones: deliveryZones as LevelDeliveryZone[],
     depotPosition,
+    trafficLanes: trafficLanes as LevelTrafficLane[],
+    safePavementMarkers: safePavementMarkers as LevelPoint[],
+    randomSeed,
   };
 }

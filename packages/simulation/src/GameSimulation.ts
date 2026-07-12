@@ -13,17 +13,39 @@ import {
   stepThrownPackage,
   throwPackage,
 } from "./PackageSimulation.js";
-import { CARRY_ANCHOR_OFFSET_Y_PX, PICKUP_RANGE_PX } from "./constants.js";
+import {
+  CARRY_ANCHOR_OFFSET_Y_PX,
+  COLLISION_IMPULSE_PX_PER_S,
+  COLLISION_UPWARD_IMPULSE_PX_PER_S,
+  PICKUP_RANGE_PX,
+  STUN_DURATION_TICKS,
+} from "./constants.js";
+import { createRng } from "./Rng.js";
+import type { TrafficLane, TrafficState, VehicleBody } from "./TrafficSimulation.js";
+import {
+  VEHICLE_DEFINITIONS,
+  createTrafficState,
+  findVehicleCollision,
+  stepTraffic,
+} from "./TrafficSimulation.js";
 
 export interface DeliveryZone {
   readonly teamId: TeamId;
   readonly rect: Rect;
 }
 
+export interface SafePavementMarker {
+  readonly x: number;
+  readonly y: number;
+}
+
 export interface GameWorldConfig {
   readonly staticRects: readonly Rect[];
   readonly deliveryZones: readonly DeliveryZone[];
   readonly depotPosition: { readonly x: number; readonly y: number };
+  readonly trafficLanes: readonly TrafficLane[];
+  readonly safePavementMarkers: readonly SafePavementMarker[];
+  readonly randomSeed: number;
 }
 
 export interface GameWorldState {
@@ -31,6 +53,7 @@ export interface GameWorldState {
   readonly couriers: TeamRecord<CourierBody>;
   readonly packages: readonly PackageBody[];
   readonly deliveries: TeamRecord<number>;
+  readonly traffic: TrafficState;
 }
 
 export function createInitialWorldState(
@@ -46,7 +69,39 @@ export function createInitialWorldState(
     },
     packages: [createPackageBody(packageId, config.depotPosition.x, config.depotPosition.y)],
     deliveries: { blue: 0, red: 0 },
+    traffic: createTrafficState(config.trafficLanes, createRng(config.randomSeed)),
   };
+}
+
+const STUNNED_INPUT: TeamInputState = {
+  left: false,
+  right: false,
+  jumpPressedThisTick: false,
+  actionPressedThisTick: false,
+  actionReleasedThisTick: false,
+  actionHeldDurationMs: 0,
+};
+
+function isStunned(courier: CourierBody, tick: number): boolean {
+  return tick < courier.stunnedUntilTick;
+}
+
+function nearestSafeMarker(
+  markers: readonly SafePavementMarker[],
+  courier: CourierBody,
+): SafePavementMarker | null {
+  let best: SafePavementMarker | null = null;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  const cx = courierCenterX(courier);
+  const cy = courier.y + courier.height;
+  for (const marker of markers) {
+    const distance = Math.hypot(marker.x - cx, marker.y - cy);
+    if (distance < bestDistance) {
+      best = marker;
+      bestDistance = distance;
+    }
+  }
+  return best;
 }
 
 function courierCenterX(courier: CourierBody): number {
@@ -192,10 +247,14 @@ export function stepGameWorld(
   let packages = world.packages;
   let deliveries = world.deliveries;
 
+  // A stunned courier ignores all of its team's input until the stun expires.
+  const effectiveInput = (teamId: TeamId): TeamInputState =>
+    isStunned(getTeam(couriers, teamId), world.tick) ? STUNNED_INPUT : getTeam(inputs, teamId);
+
   for (const teamId of teamIds) {
     const stepped = stepCourierPhysics(
       getTeam(couriers, teamId),
-      getTeam(inputs, teamId),
+      effectiveInput(teamId),
       dtSeconds,
       config.staticRects,
     );
@@ -203,7 +262,7 @@ export function stepGameWorld(
   }
 
   for (const teamId of teamIds) {
-    const input = getTeam(inputs, teamId);
+    const input = effectiveInput(teamId);
     if (!input.actionPressedThisTick && !input.actionReleasedThisTick) continue;
     const result = resolveActionForTeam(
       teamId,
@@ -230,10 +289,66 @@ export function stepGameWorld(
     pkg.lifecycleState === "thrown" ? stepThrownPackage(pkg, dtSeconds, config.staticRects) : pkg,
   );
 
+  // Advance traffic, then resolve courier-vehicle collisions. Vehicles are never
+  // displaced by couriers; the collision only affects the courier.
+  const traffic = stepTraffic(world.traffic, config.trafficLanes, dtSeconds);
+  for (const teamId of teamIds) {
+    const courier = getTeam(couriers, teamId);
+    // Ignore fresh hits while already stunned so a lingering overlap cannot re-stun.
+    if (isStunned(courier, world.tick)) continue;
+    const hit = findVehicleCollision(courierRect(courier), traffic.vehicles);
+    if (hit === null) continue;
+
+    const collision = resolveVehicleCollision(courier, hit, world.tick, config.safePavementMarkers);
+    couriers = updateTeam(couriers, teamId, collision.courier);
+    if (collision.droppedPackageId !== null) {
+      const droppedId = collision.droppedPackageId;
+      packages = packages.map((pkg) =>
+        pkg.id === droppedId
+          ? placePackageOnGround(pkg, courierCenterX(courier), courier.y + courier.height)
+          : pkg,
+      );
+    }
+  }
+
   return {
     tick: world.tick + 1,
     couriers,
     packages,
     deliveries,
+    traffic,
   };
+}
+
+function resolveVehicleCollision(
+  courier: CourierBody,
+  vehicle: VehicleBody,
+  tick: number,
+  safePavementMarkers: readonly SafePavementMarker[],
+): { readonly courier: CourierBody; readonly droppedPackageId: string | null } {
+  const direction = Math.sign(vehicle.velocityX) || 1;
+  let updated: CourierBody = {
+    ...courier,
+    velocityX: direction * COLLISION_IMPULSE_PX_PER_S,
+    velocityY: -COLLISION_UPWARD_IMPULSE_PX_PER_S,
+    grounded: false,
+    stunnedUntilTick: tick + STUN_DURATION_TICKS,
+    carriedPackageId: null,
+  };
+
+  // A severe collision returns the courier to the nearest safe pavement marker.
+  if (VEHICLE_DEFINITIONS[vehicle.type].severeOnHit) {
+    const marker = nearestSafeMarker(safePavementMarkers, courier);
+    if (marker !== null) {
+      updated = {
+        ...updated,
+        x: marker.x - courier.width / 2,
+        y: marker.y - courier.height,
+        velocityX: 0,
+        velocityY: 0,
+      };
+    }
+  }
+
+  return { courier: updated, droppedPackageId: courier.carriedPackageId };
 }
