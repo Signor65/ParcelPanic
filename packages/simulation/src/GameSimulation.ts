@@ -14,6 +14,7 @@ import {
   throwPackage,
 } from "./PackageSimulation.js";
 import {
+  BUTTON_PRESS_RANGE_PX,
   CARRY_ANCHOR_OFFSET_Y_PX,
   COLLISION_IMPULSE_PX_PER_S,
   COLLISION_UPWARD_IMPULSE_PX_PER_S,
@@ -21,13 +22,28 @@ import {
   STUN_DURATION_TICKS,
 } from "./constants.js";
 import { createRng } from "./Rng.js";
-import type { TrafficLane, TrafficState, VehicleBody } from "./TrafficSimulation.js";
+import type {
+  LaneStopLine,
+  TrafficLane,
+  TrafficState,
+  TrafficStopControl,
+  VehicleBody,
+} from "./TrafficSimulation.js";
 import {
   VEHICLE_DEFINITIONS,
   createTrafficState,
   findVehicleCollision,
   stepTraffic,
 } from "./TrafficSimulation.js";
+import type { CrossingDefinition, CrossingState } from "./CrossingSimulation.js";
+import {
+  createCrossingState,
+  crossingZoneClear,
+  isCrossingRed,
+  laneStopLine,
+  pressCrossingButton,
+  stepCrossing,
+} from "./CrossingSimulation.js";
 
 export interface DeliveryZone {
   readonly teamId: TeamId;
@@ -46,6 +62,7 @@ export interface GameWorldConfig {
   readonly trafficLanes: readonly TrafficLane[];
   readonly safePavementMarkers: readonly SafePavementMarker[];
   readonly randomSeed: number;
+  readonly crossing?: CrossingDefinition;
 }
 
 export interface GameWorldState {
@@ -54,6 +71,7 @@ export interface GameWorldState {
   readonly packages: readonly PackageBody[];
   readonly deliveries: TeamRecord<number>;
   readonly traffic: TrafficState;
+  readonly crossing: CrossingState;
 }
 
 export function createInitialWorldState(
@@ -70,7 +88,26 @@ export function createInitialWorldState(
     packages: [createPackageBody(packageId, config.depotPosition.x, config.depotPosition.y)],
     deliveries: { blue: 0, red: 0 },
     traffic: createTrafficState(config.trafficLanes, createRng(config.randomSeed)),
+    crossing: createCrossingState(),
   };
+}
+
+function isCourierInButtonRange(courier: CourierBody, crossing: CrossingDefinition): boolean {
+  const cx = courierCenterX(courier);
+  const cy = courier.y + courier.height / 2;
+  return Math.hypot(crossing.button.x - cx, crossing.button.y - cy) <= BUTTON_PRESS_RANGE_PX;
+}
+
+function buildTrafficStopControl(
+  crossing: CrossingDefinition,
+  lanes: readonly TrafficLane[],
+): TrafficStopControl {
+  const stopLineByLane = new Map<string, LaneStopLine>();
+  for (const lane of lanes) {
+    const stopLine = laneStopLine(lane, crossing.zone);
+    if (stopLine !== null) stopLineByLane.set(lane.id, stopLine);
+  }
+  return { stopLineByLane };
 }
 
 const STUNNED_INPUT: TeamInputState = {
@@ -289,9 +326,41 @@ export function stepGameWorld(
     pkg.lifecycleState === "thrown" ? stepThrownPackage(pkg, dtSeconds, config.staticRects) : pkg,
   );
 
-  // Advance traffic, then resolve courier-vehicle collisions. Vehicles are never
-  // displaced by couriers; the collision only affects the courier.
-  const traffic = stepTraffic(world.traffic, config.trafficLanes, dtSeconds);
+  // Crossing button. Pickup keeps priority: a courier that picked up this tick is now
+  // carrying and is skipped, so the button only fires for an empty-handed courier that
+  // had no package in range. Teams are processed in a fixed order for determinism.
+  let crossing = world.crossing;
+  const crossingDef = config.crossing;
+  if (crossingDef !== undefined) {
+    for (const teamId of teamIds) {
+      const input = effectiveInput(teamId);
+      if (!input.actionPressedThisTick) continue;
+      const courier = getTeam(couriers, teamId);
+      if (courier.carriedPackageId !== null) continue;
+      if (!isCourierInButtonRange(courier, crossingDef)) continue;
+      const pressed = pressCrossingButton(crossing, world.tick);
+      if (pressed !== null) crossing = pressed;
+    }
+  }
+
+  // Advance traffic (halting at the crossing while red), then resolve courier-vehicle
+  // collisions. Vehicles are never displaced by couriers; a collision only affects the courier.
+  const stopControl =
+    crossingDef !== undefined && isCrossingRed(crossing)
+      ? buildTrafficStopControl(crossingDef, config.trafficLanes)
+      : undefined;
+  const traffic = stepTraffic(world.traffic, config.trafficLanes, dtSeconds, stopControl);
+
+  // Advance the crossing state machine using the post-advance vehicle positions.
+  if (crossingDef !== undefined) {
+    crossing = stepCrossing(
+      crossing,
+      crossingDef,
+      crossingZoneClear(crossingDef.zone, traffic.vehicles),
+      world.tick,
+    );
+  }
+
   for (const teamId of teamIds) {
     const courier = getTeam(couriers, teamId);
     // Ignore fresh hits while already stunned so a lingering overlap cannot re-stun.
@@ -317,6 +386,7 @@ export function stepGameWorld(
     packages,
     deliveries,
     traffic,
+    crossing,
   };
 }
 

@@ -24,6 +24,9 @@ export const PACKAGE_SIZE_PX = 22;
 export const PICKUP_RANGE_PX = 52;
 export const CARRY_ANCHOR_OFFSET_Y_PX = -46;
 
+// Range within which the action player can press a pedestrian-crossing button.
+export const BUTTON_PRESS_RANGE_PX = 56;
+
 // Throw charging: a carry-action release below the minimum charge places gently;
 // at or above it the package is thrown. Charge is capped at the maximum.
 export const THROW_MIN_CHARGE_MS = 350;
