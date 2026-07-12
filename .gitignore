@@ -12,3 +12,6 @@ assets/runtime/*
 !assets/runtime/.gitkeep
 playwright-report
 test-results
+
+# Personal, per-developer Claude Code overrides (permissions etc.)
+.claude/settings.local.json
