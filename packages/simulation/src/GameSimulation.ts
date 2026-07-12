@@ -6,18 +6,23 @@ import { createCourierBody, stepCourierPhysics } from "./CourierSimulation.js";
 import type { PackageBody } from "./PackageSimulation.js";
 import {
   attachPackageToCarrier,
+  computeImpactDamage,
   computeThrowVelocity,
+  conditionGradeFraction,
   createPackageBody,
+  damagePackage,
   isThrowCharge,
   placePackageOnGround,
   stepThrownPackage,
   throwPackage,
 } from "./PackageSimulation.js";
+import { DEFAULT_PACKAGE_DEFINITION_ID, getPackageDefinition } from "./PackageDefinitions.js";
 import {
   BUTTON_PRESS_RANGE_PX,
   CARRY_ANCHOR_OFFSET_Y_PX,
   COLLISION_IMPULSE_PX_PER_S,
   COLLISION_UPWARD_IMPULSE_PX_PER_S,
+  PACKAGE_RESPAWN_DELAY_TICKS,
   PICKUP_RANGE_PX,
   STUN_DURATION_TICKS,
 } from "./constants.js";
@@ -65,11 +70,20 @@ export interface GameWorldConfig {
   readonly crossing?: CrossingDefinition;
 }
 
+export interface DeliveryRecord {
+  readonly teamId: TeamId;
+  readonly packageId: string;
+  readonly definitionId: string;
+  readonly condition: number;
+  readonly conditionBonus: number;
+}
+
 export interface GameWorldState {
   readonly tick: number;
   readonly couriers: TeamRecord<CourierBody>;
   readonly packages: readonly PackageBody[];
   readonly deliveries: TeamRecord<number>;
+  readonly deliveryLog: readonly DeliveryRecord[];
   readonly traffic: TrafficState;
   readonly crossing: CrossingState;
 }
@@ -78,6 +92,7 @@ export function createInitialWorldState(
   config: GameWorldConfig,
   spawnPoints: TeamRecord<{ readonly x: number; readonly y: number }>,
   packageId = "package-1",
+  packageDefinitionId: string = DEFAULT_PACKAGE_DEFINITION_ID,
 ): GameWorldState {
   return {
     tick: 0,
@@ -85,8 +100,16 @@ export function createInitialWorldState(
       blue: createCourierBody(spawnPoints.blue.x, spawnPoints.blue.y),
       red: createCourierBody(spawnPoints.red.x, spawnPoints.red.y),
     },
-    packages: [createPackageBody(packageId, config.depotPosition.x, config.depotPosition.y)],
+    packages: [
+      createPackageBody(
+        packageId,
+        packageDefinitionId,
+        config.depotPosition.x,
+        config.depotPosition.y,
+      ),
+    ],
     deliveries: { blue: 0, red: 0 },
+    deliveryLog: [],
     traffic: createTrafficState(config.trafficLanes, createRng(config.randomSeed)),
     crossing: createCrossingState(),
   };
@@ -200,6 +223,7 @@ function resolveActionForTeam(
   courier: CourierBody;
   packages: readonly PackageBody[];
   deliveries: TeamRecord<number>;
+  deliveryRecord?: DeliveryRecord;
 } {
   const unchanged = { courier, packages, deliveries };
 
@@ -229,14 +253,22 @@ function resolveActionForTeam(
   const standingInOwnZone = zone !== undefined && rectsIntersect(courierRect(courier), zone.rect);
 
   if (standingInOwnZone) {
+    const carried = packages.find((pkg) => pkg.id === carriedId);
+    const definitionId = carried?.definitionId ?? DEFAULT_PACKAGE_DEFINITION_ID;
+    const condition = carried?.condition ?? 0;
+    const conditionBonus =
+      getPackageDefinition(definitionId).conditionBonus * conditionGradeFraction(condition);
     const updatedPackages = packages.map((pkg) =>
-      pkg.id === carriedId ? createPackageBody(pkg.id, depotPosition.x, depotPosition.y) : pkg,
+      pkg.id === carriedId
+        ? createPackageBody(pkg.id, definitionId, depotPosition.x, depotPosition.y)
+        : pkg,
     );
     const updatedDeliveries = updateTeam(deliveries, teamId, getTeam(deliveries, teamId) + 1);
     return {
       courier: { ...courier, carriedPackageId: null },
       packages: updatedPackages,
       deliveries: updatedDeliveries,
+      deliveryRecord: { teamId, packageId: carriedId, definitionId, condition, conditionBonus },
     };
   }
 
@@ -272,6 +304,42 @@ function getTeam<T>(record: TeamRecord<T>, teamId: TeamId): T {
   return teamId === "blue" ? record.blue : record.red;
 }
 
+// Movement speed multiplier from the package the courier is carrying (e.g. a heavy or
+// fragile package slows the courier). 1 when empty-handed.
+function carriedMoveMultiplier(courier: CourierBody, packages: readonly PackageBody[]): number {
+  if (courier.carriedPackageId === null) return 1;
+  const carried = packages.find((pkg) => pkg.id === courier.carriedPackageId);
+  if (carried === undefined) return 1;
+  return getPackageDefinition(carried.definitionId).movementSpeedMultiplier;
+}
+
+// Converts any package at zero condition into a destroyed package that will respawn after a
+// delay, and respawns destroyed packages whose timer has elapsed. Runs after all other
+// package updates so a hit that reaches zero condition this tick is handled immediately.
+function stepPackageDestruction(
+  packages: readonly PackageBody[],
+  depotPosition: { readonly x: number; readonly y: number },
+  tick: number,
+): readonly PackageBody[] {
+  return packages.map((pkg) => {
+    if (pkg.lifecycleState === "destroyed") {
+      if (tick < pkg.respawnAtTick) return pkg;
+      return createPackageBody(pkg.id, pkg.definitionId, depotPosition.x, depotPosition.y);
+    }
+    if (pkg.condition <= 0) {
+      return {
+        ...pkg,
+        lifecycleState: "destroyed",
+        velocityX: 0,
+        velocityY: 0,
+        carriedByTeamId: null,
+        respawnAtTick: tick + PACKAGE_RESPAWN_DELAY_TICKS,
+      };
+    }
+    return pkg;
+  });
+}
+
 export function stepGameWorld(
   world: GameWorldState,
   inputs: TeamRecord<TeamInputState>,
@@ -283,17 +351,20 @@ export function stepGameWorld(
   let couriers = world.couriers;
   let packages = world.packages;
   let deliveries = world.deliveries;
+  let deliveryLog = world.deliveryLog;
 
   // A stunned courier ignores all of its team's input until the stun expires.
   const effectiveInput = (teamId: TeamId): TeamInputState =>
     isStunned(getTeam(couriers, teamId), world.tick) ? STUNNED_INPUT : getTeam(inputs, teamId);
 
   for (const teamId of teamIds) {
+    const courier = getTeam(couriers, teamId);
     const stepped = stepCourierPhysics(
-      getTeam(couriers, teamId),
+      courier,
       effectiveInput(teamId),
       dtSeconds,
       config.staticRects,
+      carriedMoveMultiplier(courier, packages),
     );
     couriers = updateTeam(couriers, teamId, stepped);
   }
@@ -313,6 +384,9 @@ export function stepGameWorld(
     couriers = updateTeam(couriers, teamId, result.courier);
     packages = result.packages;
     deliveries = result.deliveries;
+    if (result.deliveryRecord !== undefined) {
+      deliveryLog = [...deliveryLog, result.deliveryRecord];
+    }
   }
 
   packages = packages.map((pkg) => {
@@ -372,19 +446,30 @@ export function stepGameWorld(
     couriers = updateTeam(couriers, teamId, collision.courier);
     if (collision.droppedPackageId !== null) {
       const droppedId = collision.droppedPackageId;
-      packages = packages.map((pkg) =>
-        pkg.id === droppedId
-          ? placePackageOnGround(pkg, courierCenterX(courier), courier.y + courier.height)
-          : pkg,
-      );
+      // A vehicle impact drops the parcel and damages it substantially (scaled by fragility).
+      const impactSpeed = Math.abs(hit.velocityX);
+      packages = packages.map((pkg) => {
+        if (pkg.id !== droppedId) return pkg;
+        const fragility = getPackageDefinition(pkg.definitionId).fragility;
+        const grounded = placePackageOnGround(
+          pkg,
+          courierCenterX(courier),
+          courier.y + courier.height,
+        );
+        return damagePackage(grounded, computeImpactDamage(impactSpeed, fragility));
+      });
     }
   }
+
+  // Destroy any package at zero condition and respawn destroyed packages after the delay.
+  packages = stepPackageDestruction(packages, config.depotPosition, world.tick);
 
   return {
     tick: world.tick + 1,
     couriers,
     packages,
     deliveries,
+    deliveryLog,
     traffic,
     crossing,
   };

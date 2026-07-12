@@ -6,7 +6,8 @@ export type MatchPhase = "lobby" | "inProgress" | "results" | "complete";
 
 export type CourierAnimation = "idle" | "run" | "skid" | "jump" | "fall" | "land";
 
-export type PackageLifecycleState = "atDepot" | "carried" | "grounded" | "thrown" | "delivered";
+export type PackageLifecycleState =
+  "atDepot" | "carried" | "grounded" | "thrown" | "delivered" | "destroyed";
 
 export interface TeamRecord<T> {
   readonly blue: T;

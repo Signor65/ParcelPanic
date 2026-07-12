@@ -1,13 +1,16 @@
 import type { PackageLifecycleState, TeamId } from "@parcel-panic/protocol";
 import type { Rect } from "./collision/aabb.js";
 import { resolveHorizontalAxis, resolveVerticalAxis } from "./collision/aabb.js";
+import { getPackageDefinition, packageSizePx } from "./PackageDefinitions.js";
 import {
+  DAMAGE_PER_IMPACT_SPEED,
+  DAMAGE_SPEED_THRESHOLD_PX_PER_S,
   GRAVITY_PX_PER_S2,
   MAX_FALL_SPEED_PX_PER_S,
   PACKAGE_BOUNCE_HORIZONTAL_DAMPING,
+  PACKAGE_MAX_CONDITION,
   PACKAGE_REST_SPEED_PX_PER_S,
   PACKAGE_RESTITUTION,
-  PACKAGE_SIZE_PX,
   THROW_LAUNCH_VERTICAL_RATIO,
   THROW_MAX_CHARGE_MS,
   THROW_MAX_SPEED_PX_PER_S,
@@ -18,6 +21,7 @@ import {
 // Coordinate convention: `x` is the package centre, `y` is its bottom edge.
 export interface PackageBody {
   readonly id: string;
+  readonly definitionId: string;
   readonly x: number;
   readonly y: number;
   readonly velocityX: number;
@@ -26,20 +30,52 @@ export interface PackageBody {
   readonly height: number;
   readonly lifecycleState: PackageLifecycleState;
   readonly carriedByTeamId: TeamId | null;
+  readonly condition: number; // 0..100
+  readonly respawnAtTick: number; // when destroyed, the tick at which it respawns
 }
 
-export function createPackageBody(id: string, x: number, y: number): PackageBody {
+export function createPackageBody(
+  id: string,
+  definitionId: string,
+  x: number,
+  y: number,
+): PackageBody {
+  const size = packageSizePx(getPackageDefinition(definitionId).size);
   return {
     id,
+    definitionId,
     x,
     y,
     velocityX: 0,
     velocityY: 0,
-    width: PACKAGE_SIZE_PX,
-    height: PACKAGE_SIZE_PX,
+    width: size,
+    height: size,
     lifecycleState: "atDepot",
     carriedByTeamId: null,
+    condition: PACKAGE_MAX_CONDITION,
+    respawnAtTick: 0,
   };
+}
+
+// Condition damage from an impact. A gentle placement (impactSpeed at or below the threshold)
+// does no damage; faster impacts and more fragile packages take more.
+export function computeImpactDamage(impactSpeedPxPerS: number, fragility: number): number {
+  const overThreshold = Math.max(0, impactSpeedPxPerS - DAMAGE_SPEED_THRESHOLD_PX_PER_S);
+  return overThreshold * DAMAGE_PER_IMPACT_SPEED * fragility;
+}
+
+export function damagePackage(pkg: PackageBody, amount: number): PackageBody {
+  if (amount <= 0) return pkg;
+  return { ...pkg, condition: Math.max(0, pkg.condition - amount) };
+}
+
+// Delivery condition grade (GAME_DESIGN.md §6.3): fraction of the condition bonus earned.
+export function conditionGradeFraction(condition: number): number {
+  if (condition >= 90) return 1;
+  if (condition >= 70) return 0.75;
+  if (condition >= 40) return 0.4;
+  if (condition >= 1) return 0.1;
+  return 0;
 }
 
 export function attachPackageToCarrier(
@@ -144,7 +180,11 @@ export function stepThrownPackage(
   const bottomY = vertical.position + pkg.height;
 
   let lifecycleState: PackageLifecycleState = "thrown";
+  let condition = pkg.condition;
   if (vertical.collided) {
+    // Ground impact damages the package based on its landing speed and fragility.
+    const fragility = getPackageDefinition(pkg.definitionId).fragility;
+    condition = Math.max(0, condition - computeImpactDamage(Math.abs(velocityY), fragility));
     if (vertical.grounded) {
       if (Math.abs(velocityY) > PACKAGE_REST_SPEED_PX_PER_S) {
         velocityY = -velocityY * PACKAGE_RESTITUTION;
@@ -166,5 +206,6 @@ export function stepThrownPackage(
     velocityX,
     velocityY,
     lifecycleState,
+    condition,
   };
 }

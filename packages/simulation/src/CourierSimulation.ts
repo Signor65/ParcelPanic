@@ -52,7 +52,10 @@ function applyHorizontalIntent(
   velocityX: number,
   input: TeamInputState,
   dtSeconds: number,
+  moveSpeedMultiplier: number,
 ): number {
+  const maxSpeed = MAX_MOVE_SPEED_PX_PER_S * moveSpeedMultiplier;
+  const acceleration = MOVE_ACCELERATION_PX_PER_S2 * moveSpeedMultiplier;
   const { left, right } = input;
   if (left && right) {
     if (velocityX > 0) {
@@ -65,11 +68,11 @@ function applyHorizontalIntent(
   }
 
   if (left) {
-    return Math.max(-MAX_MOVE_SPEED_PX_PER_S, velocityX - MOVE_ACCELERATION_PX_PER_S2 * dtSeconds);
+    return Math.max(-maxSpeed, velocityX - acceleration * dtSeconds);
   }
 
   if (right) {
-    return Math.min(MAX_MOVE_SPEED_PX_PER_S, velocityX + MOVE_ACCELERATION_PX_PER_S2 * dtSeconds);
+    return Math.min(maxSpeed, velocityX + acceleration * dtSeconds);
   }
 
   if (velocityX > 0) {
@@ -92,10 +95,11 @@ export function stepCourierPhysics(
   input: TeamInputState,
   dtSeconds: number,
   staticRects: readonly Rect[],
+  moveSpeedMultiplier = 1,
 ): CourierBody {
   const dtMs = dtSeconds * 1000;
 
-  const velocityX = applyHorizontalIntent(courier.velocityX, input, dtSeconds);
+  const velocityX = applyHorizontalIntent(courier.velocityX, input, dtSeconds, moveSpeedMultiplier);
   const facing = resolveFacing(courier.facing, input);
 
   const jumpBufferMsRemaining = input.jumpPressedThisTick
