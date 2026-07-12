@@ -27,6 +27,8 @@ export interface CourierBody {
   readonly carriedPackageId: string | null;
   readonly msSinceGrounded: number;
   readonly jumpBufferMsRemaining: number;
+  // World tick until which the courier is stunned (input ignored). 0 = not stunned.
+  readonly stunnedUntilTick: number;
 }
 
 export function createCourierBody(x: number, y: number): CourierBody {
@@ -42,6 +44,7 @@ export function createCourierBody(x: number, y: number): CourierBody {
     carriedPackageId: null,
     msSinceGrounded: COYOTE_TIME_MS + 1,
     jumpBufferMsRemaining: 0,
+    stunnedUntilTick: 0,
   };
 }
 

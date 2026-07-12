@@ -32,6 +32,9 @@ async function main(): Promise<void> {
     staticRects: level.staticRects,
     deliveryZones: level.deliveryZones,
     depotPosition: level.depotPosition,
+    trafficLanes: level.trafficLanes,
+    safePavementMarkers: level.safePavementMarkers,
+    randomSeed: level.randomSeed,
   };
 
   let world = createInitialWorldState(config, level.spawnPoints);

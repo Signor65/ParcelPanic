@@ -39,3 +39,8 @@ export const THROW_LAUNCH_VERTICAL_RATIO = 0.5;
 export const PACKAGE_RESTITUTION = 0.4;
 export const PACKAGE_REST_SPEED_PX_PER_S = 50;
 export const PACKAGE_BOUNCE_HORIZONTAL_DAMPING = 0.7;
+
+// Vehicle collision: couriers are knocked back and stunned; vehicles are unaffected.
+export const STUN_DURATION_TICKS = TICKS_PER_SECOND; // ~1 second
+export const COLLISION_IMPULSE_PX_PER_S = 280;
+export const COLLISION_UPWARD_IMPULSE_PX_PER_S = 360;

@@ -36,6 +36,9 @@ function config(): GameWorldConfig {
     staticRects: [FLOOR],
     deliveryZones: [BLUE_ZONE, RED_ZONE],
     depotPosition: { x: 460, y: 420 },
+    trafficLanes: [],
+    safePavementMarkers: [],
+    randomSeed: 0,
   };
 }
 
